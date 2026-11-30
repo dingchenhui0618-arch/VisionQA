@@ -92,6 +92,8 @@ import { createAgentRouter } from './routes/agent.mjs'
 import { createReplicateAgentRouter } from './routes/replicate-agent.mjs'
 import { startReplicateMaintenance } from './replicate-agent.mjs'
 import { createReplicateSpecRouter } from './routes/replicate-spec.mjs'
+// 一键复刻的创建入口（r345）：登录态开任务，协议侧仍然只认 vqc_ 令牌
+import { createReplicateJobsRouter } from './routes/replicate-jobs.mjs'
 import { createMetricsRouter } from './routes/metrics.mjs'
 import { currentUser, listUsers, clientIp, isAdmin } from './auth.mjs'
 import { recordClientError } from './client-errors.mjs'
@@ -143,6 +145,8 @@ const featureRoutes = [
   createReplicateAgentRouter(),
   // 复刻 spec 的门口检查（r344）：只读，dry-run 不落盘不扣费
   createReplicateSpecRouter(),
+  // 复刻任务的创建与查看（r345）：登录态；开出来的任务由执行器用令牌领走
+  createReplicateJobsRouter(),
   // 数据看板（r344）：作品上线链接 + 公开指标快照
   createMetricsRouter(),
   // 智能体接入（r315 1b）：只认 Bearer 令牌，不认 vq_session；/api/agent 在 PUBLIC_API 里豁免登录门

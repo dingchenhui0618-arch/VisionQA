@@ -1,0 +1,296 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://visionqa.wavisionai.cn/schema/replicate-1.json",
+  "title": "replicate-1",
+  "description": "VisionQA 复刻任务 spec（v1）。严格校验：未知字段一律拒。权威实现在服务端 server/replicate-spec.mjs；这份 JSON Schema 随安装包分发（只读、带版本号）。",
+  "x-spec-version": "replicate-1",
+  "x-tool": "visionqa-replicate 1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specVersion",
+    "jobId",
+    "createdAt",
+    "source",
+    "intent",
+    "budget",
+    "steps",
+    "deliverables"
+  ],
+  "properties": {
+    "specVersion": {
+      "const": "replicate-1"
+    },
+    "jobId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,128}$",
+      "description": "由平台在领任务时给出；schema 不生成"
+    },
+    "createdAt": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "毫秒时间戳"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "url",
+            "file",
+            "asset"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "kind=url 时必填，必须 https"
+        },
+        "platform": {
+          "enum": [
+            "douyin",
+            "xiaohongshu",
+            "upload"
+          ]
+        },
+        "durationSec": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "url"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "url",
+          "platform"
+        ]
+      }
+    },
+    "intent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "targetDurationSec",
+        "ratios"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "structure",
+            "shot",
+            "full"
+          ]
+        },
+        "targetDurationSec": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 180
+        },
+        "ratios": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1"
+            ]
+          }
+        },
+        "keep": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          }
+        },
+        "replace": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          }
+        }
+      }
+    },
+    "brand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+          }
+        },
+        "logoAsset": {
+          "type": "string",
+          "pattern": "^as_[A-Za-z0-9_-]+$"
+        }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "product": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^as_[A-Za-z0-9_-]+$"
+          }
+        },
+        "avatar": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^as_[A-Za-z0-9_-]+$"
+          }
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "credits",
+        "maxCalls"
+      ],
+      "properties": {
+        "credits": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "maxCalls": {
+          "type": "object",
+          "additionalProperties": false,
+          "propertyNames": {
+            "enum": [
+              "source.inspect",
+              "script.fromSource",
+              "shots.plan",
+              "media.image",
+              "media.video",
+              "review.run"
+            ]
+          },
+          "patternProperties": {
+            ".*": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            }
+          }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "analyze",
+              "script",
+              "shots",
+              "assets",
+              "render",
+              "review"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "platform",
+              "local"
+            ]
+          },
+          "tool": {
+            "enum": [
+              "source.inspect",
+              "script.fromSource",
+              "shots.plan",
+              "media.image",
+              "media.video",
+              "review.run"
+            ]
+          },
+          "op": {
+            "enum": [
+              "prepare",
+              "motion.render"
+            ]
+          },
+          "gate": {
+            "enum": [
+              "human",
+              "preRender"
+            ]
+          },
+          "assert": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "duration>0",
+                "duration<=45",
+                "ratio=9:16",
+                "ratio=16:9",
+                "ratio=1:1",
+                "mp4",
+                "h264",
+                "has_audio",
+                "首帧非黑"
+              ]
+            }
+          }
+        }
+      },
+      "description": "6 步顺序固定：analyze, script, shots, assets, render, review；platform 步必须有 tool，local 步必须有 op"
+    },
+    "deliverables": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "contains": {
+        "const": "final.mp4"
+      },
+      "items": {
+        "enum": [
+          "final.mp4",
+          "manifest.json",
+          "cover.png"
+        ]
+      }
+    }
+  }
+}

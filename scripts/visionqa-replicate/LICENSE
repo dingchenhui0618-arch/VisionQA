@@ -1,0 +1,33 @@
+VisionQA 复刻执行器（visionqa-replicate）许可说明
+================================================
+
+Copyright (c) 2026 Wavision. All rights reserved.
+
+1. 授权范围
+   本包供 VisionQA（VisionChat）房间的授权用户在自己机器上执行「复刻任务」使用：
+   用配对码换令牌、领任务、在本机渲染并交片。除此之外不授予任何权利。
+   未经书面许可，不得再分发、转售、反编译或用于接入非 VisionQA 的第三方服务。
+
+2. 不含 AGPL 代码
+   本包内所有文件（cli.mjs / api.mjs / render.mjs / manifest.mjs / pack.mjs /
+   install.md / LICENSE / package.json / skill/ / schema/）都是本项目自己写的，
+   不包含任何 AGPL / GPL 代码，也不包含任何第三方源码副本。
+
+3. 不随包分发 ffmpeg
+   ffmpeg / ffprobe 是用户本机的可执行程序，本包不附带、不打包、不再分发它们。
+   本包只通过命令行调用它们（与调用系统里的任何命令行工具一样）。
+   如果你用 npm 安装本包并接受其中的可选依赖（ffmpeg-static / ffprobe-static），
+   那是你与这些依赖的许可方之间的事；本包的 zip 里没有它们的二进制。
+
+4. 不含密钥
+   本包不含任何模型 API key，也不需要。执行器只调 VisionQA 平台的 5 个接口，
+   令牌由用户在配对时换取，存在本机 ~/.visionqa/replicate.json（权限 0600 / 仅本人 ACL）。
+
+5. 数据
+   执行器在本机生成的中间文件与成片位于 replicate-<jobId>/（或 --out 指定的目录），
+   由用户自己保管；交片后平台侧按契约 24 小时清理临时目录。
+
+6. 无担保
+   本包按「现状」提供，不附带任何明示或暗示的担保。v1 只输出预览成片
+   （分镜图定帧拼接，manifest 中 renderer=preview-montage / engine=none），
+   不是动效引擎产物；把它当作成品片使用产生的后果由使用者自行承担。

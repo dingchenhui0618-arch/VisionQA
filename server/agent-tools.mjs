@@ -36,6 +36,89 @@ export const AGENT_TOOL_REGISTRY = [
     },
   },
   {
+    // r345：复刻流水线的三个只读工具。执行器按 spec 调它们；没有数据就**明说是草稿**，
+    // 不假装做过逐镜拆解——用户看得见的"已分析"必须是真分析过的。
+    id: 'source.inspect',
+    label: '读来源',
+    mode: READ,
+    enabled: true,
+    params: '{"url": "https://…", "platform": "douyin|xiaohongshu|upload"}',
+    hint: '读这条来源在平台里已有的公开数据（标题、作者、时长、互动）；平台里没有这条就如实说没有。',
+    run: async ({ args, user }) => {
+      const url = String(args?.url || '').trim()
+      if (!url) return { text: '没给来源地址：这次没法读来源。', detail: 'no-url' }
+      const rows = await listTemplates({}, user)
+      const found = rows.find((item) => String(item?.sourceUrl || item?.url || '').trim() === url)
+      if (!found) {
+        return {
+          text: '平台里没有这条来源的公开数据（只能按 spec 里写的时长与意图往下走）。',
+          detail: 'not-found',
+        }
+      }
+      const stats = found.stats || {}
+      const bits = [String(found.title || '（无标题）').trim()]
+      if (found.platformLabel) bits.push(found.platformLabel)
+      if (found.author) bits.push('作者 ' + String(found.author).trim())
+      if (Number(found.durationSec)) bits.push(Number(found.durationSec) + ' 秒')
+      const plays = Number(stats.plays || 0)
+      if (plays) bits.push('播放 ' + plays)
+      return { text: '来源已读到：' + bits.join(' · '), detail: String(found.id || 'found') }
+    },
+  },
+  {
+    id: 'script.fromSource',
+    label: '拆脚本',
+    mode: READ,
+    enabled: true,
+    params: '{"url": "可选", "targetDurationSec": 5-180, "keep": ["…"], "replace": ["…"]}',
+    hint: '按来源结构拆出脚本骨架（钩子 / 展开 / 收尾）；平台里有那条的拆解就用它，没有就出草稿并标明草稿。',
+    run: async ({ args, user }) => {
+      const target = Math.max(5, Math.min(180, Number(args?.targetDurationSec) || 30))
+      const url = String(args?.url || '').trim()
+      if (url) {
+        const rows = await listTemplates({}, user)
+        const found = rows.find((item) => String(item?.sourceUrl || item?.url || '').trim() === url)
+        // 模板上的拆解在 structure（老数据可能塞在 analysis.structure 里），两处都认
+        const beats = Array.isArray(found?.structure) && found.structure.length
+          ? found.structure
+          : Array.isArray(found?.analysis?.structure) ? found.analysis.structure : []
+        if (beats.length) {
+          const lines = beats.slice(0, 12).map((beat, index) => (index + 1) + '. ' + String(beat?.title || beat?.name || '段落').trim() + ' · ' + (Number(beat?.startSec) || 0) + 's')
+          return { text: '按平台里这条的拆解给出 ' + lines.length + ' 段：\n' + lines.join('\n'), detail: lines.length + ' 段（已拆解）' }
+        }
+      }
+      const keep = Array.isArray(args?.keep) ? args.keep.slice(0, 6).map((item) => String(item).trim()).filter(Boolean) : []
+      const replace = Array.isArray(args?.replace) ? args.replace.slice(0, 6).map((item) => String(item).trim()).filter(Boolean) : []
+      const hook = Math.max(2, Math.round(target * 0.2))
+      const body = Math.max(2, Math.round(target * 0.6))
+      const close = Math.max(1, target - hook - body)
+      const lines = [
+        '1. 钩子 · ' + hook + 's' + (keep.length ? ' · 保留：' + keep.join(' / ') : ''),
+        '2. 展开 · ' + body + 's' + (replace.length ? ' · 替换：' + replace.join(' / ') : ''),
+        '3. 收尾 · ' + close + 's',
+      ]
+      return { text: '草稿脚本（平台里没有这条的拆解，按 spec 的意图给的骨架，不是逐镜拆解）：\n' + lines.join('\n'), detail: '3 段（草稿）' }
+    },
+  },
+  {
+    id: 'shots.plan',
+    label: '排镜头',
+    mode: READ,
+    enabled: true,
+    params: '{"targetDurationSec": 5-180, "shots": 3-8, "ratio": "9:16|16:9|1:1"}',
+    hint: '把脚本排成镜头表（每镜几秒、拍什么）；没有真拆解时给草稿并标明。',
+    run: async ({ args }) => {
+      const target = Math.max(5, Math.min(180, Number(args?.targetDurationSec) || 30))
+      const count = Math.max(3, Math.min(8, Number(args?.shots) || Math.min(6, Math.max(3, Math.round(target / 5)))))
+      const each = Math.max(1, Math.floor(target / count))
+      const shots = Array.from({ length: count }, (_, index) => (index + 1) + '. 镜头 ' + (index + 1) + ' · ' + each + 's')
+      return {
+        text: '草稿镜头表（' + count + ' 镜 · 合计约 ' + each * count + 's，按 spec 的目标时长均分；不是从原片逐镜拆的）：\n' + shots.join('\n'),
+        detail: count + ' 镜（草稿）',
+      }
+    },
+  },
+  {
     id: 'projects.read',
     label: '读作品',
     mode: READ,

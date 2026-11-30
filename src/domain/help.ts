@@ -2,7 +2,7 @@
 // 地址：#/help 是目录，#/help/<slug> 是单篇（见 router.ts）；页面在 src/pages/HelpPage.tsx。
 // 只写产品真的怎么做：快速上手、核心功能、积分与额度、协议与合规；
 // 工作流是管理员 beta，不在这份用户帮助里占一节。
-export type HelpSlug = 'quick-start' | 'features' | 'credits' | 'compliance'
+export type HelpSlug = 'quick-start' | 'features' | 'credits' | 'compliance' | 'executor'
 
 /** 旧地址还留在按钮与历史书签里：认出来，映射到新文章，不让链接变成 404。 */
 export type LegacyHelpSlug = 'replicate-failed' | 'copyright'
@@ -237,6 +237,81 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       },
     ],
     related: ['features', 'credits'],
+  },
+  {
+    // r345：复刻执行器的下载页。用户要求「无签名 + SHA256 + 说明文档，SmartScreen 那两次『仍要运行』写在下载页」。
+    // 公开可读（帮助中心本来就不要求登录）：装之前先看清楚它做什么、不做什么。
+    slug: 'executor',
+    title: '下载复刻执行器（本机跑）',
+    summary: '把复刻的编排放在你自己电脑上跑：装好、配对、领任务、出预览成片；平台侧只收成片与清单。',
+    kicker: '本机执行器 / Local executor',
+    updatedAt: '2026-11-30',
+    sections: [
+      {
+        heading: '它是什么、不是什么',
+        paragraphs: [
+          '复刻执行器是一个在你电脑上跑的小程序：它按平台下发的 spec 一步一步执行，把每一步的结果报回来，最后把成片交上去。模型与出图的调用仍然走平台（密钥不在你电脑上），它自己不持有任何模型 key。',
+          'v1 它只做「分镜图拼成 15 秒预览成片」：不是动效引擎，也不做真正的剪辑。要出正式片子，动效引擎是下一个版本的事。',
+        ],
+      },
+      {
+        heading: '装之前要有',
+        bullets: [
+          'Windows 10/11（macOS 与 Linux 上同样的命令也能跑，只是没打包测试）。',
+          'Node.js 22 或更高版本（装好之后在终端里敲 node -v 能看到 v22 以上）。',
+          '一个已经登录的平台账号，以及一个「聊天室」房间——配对码在房间的「接入智能体」里生成。',
+        ],
+      },
+      {
+        heading: '下载与校验',
+        paragraphs: [
+          '下载的是未签名的 zip：我们不买代码签名证书，所以 Windows 会拦一次（下一步说明怎么继续）。下载后先核对 SHA256，一致再解压。',
+        ],
+        links: [
+          { label: '下载 zip（103 KB）', href: 'https://github.com/dingchenhui0618-arch/creator-canvas-studio/releases/download/replicate-exec-v1.0.0/visionqa-replicate-1.0.0.zip', text: '解压到任意目录即可，不需要安装' },
+        ],
+        bullets: [
+          'SHA256：536d2cf3fb34d9780e808e8ee0acb870150d8201b52e9d22f5879dbe5b688578',
+          '校验方法（Windows 终端）：certutil -hashfile visionqa-replicate-1.0.0.zip SHA256',
+          '校验方法（macOS / Linux）：shasum -a 256 visionqa-replicate-1.0.0.zip',
+        ],
+      },
+      {
+        heading: 'Windows 会拦一次：两次「仍要运行」',
+        steps: [
+          { title: '① 浏览器那一层', text: 'Chrome / Edge 下载完可能提示「不常见的下载」，点右侧「保留」。' },
+          { title: '② SmartScreen 这一层', text: '双击运行（或解压后双击 cli.cmd）时，Windows 弹出「Windows 已保护你的电脑」：点「更多信息」，再点「仍要运行」。' },
+          { title: '为什么会有这两步', text: '因为我们没有买代码签名证书。签名只证明「发布者是这家公司」，不代表程序安全；你真正的保障是上面的 SHA256 与源码（执行器就是仓库里 scripts/visionqa-replicate 那一份）。' },
+        ],
+      },
+      {
+        heading: '三步跑起来',
+        steps: [
+          { title: '① 配对', text: '在房间的「接入智能体」里复制 8 位配对码，然后在执行器目录里运行：node cli.mjs login --pair <配对码> --server https://visionqa.wavisionai.cn' },
+          { title: '② 领任务', text: 'node cli.mjs daemon —— 它会一直等：平台上一开任务（或一键复刻），它立刻领走并按 spec 执行。' },
+          { title: '③ 看成片', text: '交片通过校验后，任务在平台上变成「已完成」；成片与 manifest 就在执行器的工作目录里。' },
+        ],
+        links: [
+          { label: '怎么生成配对码', href: '#/help/quick-start', text: '快速上手里的账号与房间' },
+          { label: '数据看板', href: '#/metrics', text: '成片上线后回来看成本与播放' },
+        ],
+      },
+      {
+        heading: '卸载与它留下了什么',
+        paragraphs: [
+          '卸载就是删掉解压出来的目录。它还会在 ~/.visionqa/replicate.json 存一个配对令牌（权限 0600），删掉这个文件等于在这台机器上注销；也可以在房间的「接入智能体」里直接吊销令牌。',
+        ],
+      },
+      {
+        heading: '它现在还不做的事（照实说）',
+        bullets: [
+          '不做动效渲染：只把分镜图拼成预览成片，manifest 里如实写 renderer=preview-montage。',
+          '不下载别人的原片，也不绕过平台授权。',
+          '写工具（出图 / 出视频 / 评审）目前仍在平台侧逐个受预算闸控制，执行器只能调用被 spec 白名单允许的那些。',
+        ],
+      },
+    ],
+    related: ['quick-start', 'features'],
   },
 ]
 

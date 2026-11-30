@@ -62,15 +62,15 @@ const fake = (texts) => {
   return fn
 }
 
-// ── 工具清单：七个登记，只开一个 ────────────────────────────────────────
+// ── 工具清单：十个登记，只开四个只读 ────────────────────────────────────
 
-test('工具清单：登记七个，只有 templates.list 是开着的，而且它是只读', () => {
+test('工具清单：登记十个，只开四个只读（模板库 + 复刻流水线三件套）', () => {
   const catalog = tools.toolCatalog()
-  assert.equal(catalog.length, 7)
+  assert.equal(catalog.length, 10)
   const on = catalog.filter((tool) => tool.enabled)
-  assert.equal(on.length, 1)
-  assert.equal(on[0].id, 'templates.list')
-  assert.equal(on[0].mode, 'read')
+  // r345：复刻流水线的 source.inspect / script.fromSource / shots.plan 登记为只读、0 积分
+  assert.deepEqual(on.map((tool) => tool.id).sort(), ['script.fromSource', 'shots.plan', 'source.inspect', 'templates.list'])
+  for (const tool of on) assert.equal(tool.mode, 'read', tool.id + ' 只读工具不该被开成写操作')
   // 没开的每个都要能说清为什么，不能只有一个 false
   for (const tool of catalog.filter((item) => !item.enabled)) assert.ok(tool.reason, tool.id + ' 没有原因')
 })
@@ -85,7 +85,8 @@ test('工具清单：没接的工具调了只回「还没开」，不执行、�
 })
 
 test('工具清单：环境变量只能往下关，关掉之后连 tips 都不给模型', async () => {
-  process.env.VQ_AGENT_TOOLS_DISABLE = 'templates.list'
+  // 四个只读工具一起关掉：环境变量只能往下关，关完一个都不剩
+  process.env.VQ_AGENT_TOOLS_DISABLE = 'templates.list,source.inspect,script.fromSource,shots.plan'
   try {
     assert.equal(tools.enabledTools().length, 0)
     assert.equal(tools.toolPrompt(), '')
@@ -94,7 +95,7 @@ test('工具清单：环境变量只能往下关，关掉之后连 tips 都不�
   } finally {
     delete process.env.VQ_AGENT_TOOLS_DISABLE
   }
-  assert.equal(tools.enabledTools().length, 1)
+  assert.equal(tools.enabledTools().length, 4)
 })
 
 test('工具调用：只认一行 JSON，普通回复、坏 JSON、没有 tool 键都不算调用', () => {

@@ -1839,3 +1839,43 @@ postinstall，ffmpeg-static 是空壳）→ `573a6dc` 退 PATH 修复后绿 → 
 
 
 
+
+## 三百九十、一键复刻跑通了：执行器装到你自己电脑上，平台只发 spec 与收成片（r345 / v0.9.316）
+
+2026-11-30。上一轮定版 A 方案，这一轮把「本地智能体真的把片子做出来」这条链跑通了一次——
+并且**先用真服务端 + 真配对码 + 真执行器 + 真 ffmpeg 验了一遍**（0 次上游调用）。
+
+| 环节 | 现在是什么 |
+| --- | --- |
+| 开任务 | `POST /api/replicate/jobs { roomId, spec }`，登录态；spec 严格校验；同来源同模式 10 分钟内**幂等**（改客户端时钟绕不过） |
+| 领任务 | 执行器 `login --pair <房间 8 位码>` → `claim`：单令牌 1 条、租约 10 分钟、心跳续租 |
+| 干活 | `run`：`source.inspect` / `script.fromSource` / `shots.plan` 三个只读工具（**这一轮刚补进注册表**）+ 本地 `motion.render` |
+| 交片 | `finish`：前 5 步必须 done（review 留人审）、≤64 MB、mp4/h264/时长/比例、首帧亮度 ≥12 |
+| 结果 | 任务变 `done`，成片（15.0 s · 720×1280 · h264 · 29 KB · 首帧亮度 50.98）与 manifest 入库 |
+
+端到端脚本 `scripts/verify-r345-e2e.mjs`：**9/9 断言通过、退出码 0**。
+
+**发给用户的包**：GitHub Release `replicate-exec-v1.0.0`，zip **105440 字节**，
+SHA256 `536d2cf3fb34d9780e808e8ee0acb870150d8201b52e9d22f5879dbe5b688578`。
+按要求**不买代码签名证书**：Windows 会拦两次——浏览器「保留」、SmartScreen「更多信息 → 仍要运行」，
+这两句就写在**下载页**（帮助中心 `#/help/executor`，公开可读）与包内 `install.md` 里，同时给出 SHA256 与两条校验命令。
+
+![下载页（1440）](docs/r345-executor-download-1440.png)
+
+![下载页（390 宽）](docs/r345-executor-download-390.png)
+
+包本身就是仓库里的 `scripts/visionqa-replicate/`（Node 22+、零依赖、不含 AGPL 代码、不随包分发 ffmpeg）：
+`login` / `claim` / `run` / `daemon` / `status`，包内 46 条测试；打包脚本 `pack.mjs` 产出 zip 并打印 SHA256
+（两次打包哈希稳定；产物目录 `dist-installer/` 已 gitignore，不进库）。
+
+门禁：`npm test` **2352 / 2352**（r344 是 2332）、`tsc -b` 0、`oxlint` 0 error、密钥扫描 1277 个文件无命中、
+`build` 通过；下载页截图脚本 **10/10**（390 宽 `docOverflow` 0 —— 长 SHA256 与命令行原来会把窄屏撑出 249px，
+给帮助列表项加 `overflow-wrap: anywhere` 后归零）。
+
+反证照旧在副本里做、逐条退出码 1：创建入口去掉房间归属检查（3 条红）/ 去掉幂等（2 条红）；
+执行器令牌文件改成谁都能读 / render 错误吞掉（各 1 条红）。
+
+边界照实写：**v1 没有动效引擎**，执行器只出「分镜图定帧拼接」的预览成片（manifest 写死
+`renderer=preview-montage` / `engine=none`），正式片子是下一轮；三个只读工具在「平台里没有这条来源」时给的是**草稿**
+（detail 里标出来，不冒充逐镜拆解）；写工具仍是 `enabled:false`；新路径还没进限流表；执行器没在 Node 22.12 与
+Linux/macOS 实跑。完整记录见 [docs/r345-executor-2026-11-30.md](docs/r345-executor-2026-11-30.md)。

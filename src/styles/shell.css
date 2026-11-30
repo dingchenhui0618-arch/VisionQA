@@ -3457,7 +3457,7 @@ body:has(.drawer-backdrop) .vq-toast {
 .vq-help-section h2 { margin: 32px 0 8px; font-size: 17px; font-weight: 500; color: var(--ink); }
 .vq-help-section p { max-width: 620px; margin: 0 0 8px; font-size: 16px; line-height: 1.8; color: var(--muted); }
 .vq-help-list { display: grid; gap: 8px; max-width: 620px; margin: 8px 0; padding-left: 24px; }
-.vq-help-list li { font-size: 16px; line-height: 1.8; color: var(--muted); }
+.vq-help-list li { font-size: 16px; line-height: 1.8; color: var(--muted); overflow-wrap: anywhere; }
 .vq-help-steps { display: grid; gap: 8px; margin: 8px 0; padding: 0; list-style: none; }
 .vq-help-step { display: flex; gap: 12px; padding: 12px 16px; border: 1px solid var(--line-faint); border-radius: var(--radius-sm); }
 .vq-help-step-no { flex: 0 0 auto; font-size: var(--text-2xs); line-height: 1.9; color: var(--faint); }
