@@ -695,7 +695,8 @@ export function buildOverview({ links = [], snapshots = [], projects = [], facts
   const costCredits = rows.length === 0 ? 0 : allCosts.every((value) => typeof value === 'number') ? allCosts.reduce((sum, value) => sum + value, 0) : null
   // 合计同样只加「有播放量」的那些行；一条都没有就是 null（显示 —），部分就标 partial。
   const plays = allPlays.length ? allPlays.reduce((sum, value) => sum + value, 0) : null
-  const playsPartial = plays !== null && allPlays.length < rows.length
+  // 合计 partial 有两种来源：有的作品整行没有播放量，或者某一行本身只是部分求和（小红书那条）
+  const playsPartial = plays !== null && (allPlays.length < rows.length || rows.some((row) => row.playsPartial === true))
   return {
     projects: rows,
     pending,

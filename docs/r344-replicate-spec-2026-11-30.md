@@ -89,6 +89,14 @@
 | 看板 | 相似度阈值 0.72 → 0 | 1 条红 |
 | 看板 | 删掉"必须确认"（检索即入库） | 1 条红 |
 
+## 5. 发版（2026-11-30，这台服务器就是测试环境）
+
+- 标签：`20261130-1225-r344`（地基首发，0.9.315）→ `20261130-1225-r344b`（版本 0.9.316）→ `20261130-1235-r344c`（看板聚合与窄屏修复）
+- 入口：`index-BAMnXTzG.js` → `index-CPsR8lxY.js` → `index-CxigKMch.js`（前一版入口一律 404）
+- 回滚点：`/opt/visionqa/releases/20261130-043127-20261130-1235-r344c.tar.gz`（＝ r344b 内容）；再往前 `…-r344b.tar.gz`（＝ 0.9.315 r343b）、`…-r344.tar.gz`（＝ r343）
+- nginx：新 `^~ /api/agent/jobs/` 段（96m / 600s）已渲染进 `/etc/nginx/conf.d/visionqa.wavisionai.cn.app.inc`，`nginx -t` 通过后 reload；旧文件备份为 `.bak-r344`
+- 公网快照：`/api/version` **0.9.316**、health ok templates 28、`/api/agent/jobs/claim` 无令牌回 401 `TOKEN_REQUIRED`（路由已通）、`/api/replicate/spec/meta` 与 `/api/metrics/links` 未登录回 401
+- CI：`1c2bdc6` 首跑**失败**（CI 的 `npm ci` 不跑 postinstall，ffmpeg-static 只是空壳路径，成片校验 ENOENT）→ `573a6dc` 改成「静态二进制找不到就退 PATH」后 success → `036fe4d` success
 ## 4. 已知限制 / 下一轮
 
 - **执行器安装包还没做**（下一轮）：CLI + skill/schema + 配对 + 安装包校验和；包里不含 AGPL 代码。
