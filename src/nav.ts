@@ -9,6 +9,7 @@
 // 两张画布仍然是两件东西：工作流（#/canvas，仅管理员）与无限画布（#/board，自由摆放素材）。
 import {
   Activity,
+  BarChart3,
   Bot,
   Boxes,
   Clapperboard,
@@ -60,6 +61,8 @@ export const TOOL_NAV: readonly NavEntry[] = [
   { id: 'agents', label: '快捷创作', hint: '对话、生图与生视频', icon: Bot, keywords: 'agent 助手 对话 生图 生视频 图片 视频' },
   { id: 'board', label: '无限画布', hint: '自由摆放素材，在画布上出图出视频', icon: InfinityIcon, keywords: 'board infinite 无限画布 画布 白板 外部画布' },
   { id: 'review', label: '视觉评审', hint: '按帧给结论，每条带证据', icon: ScanEye, keywords: 'review 评审 检查' },
+  // r344：数据看板。登记自己作品的上线链接，采公开指标，和生成成本放在一起看
+  { id: 'metrics', label: '数据看板', hint: '每条片子花了多少、换来多少播放', icon: BarChart3, keywords: 'metrics 数据 看板 播放 点赞 成本 dashboard' },
   { id: 'runs', label: '积分记录', hint: '每笔扣费扣在哪、充值进了多少', icon: Activity, keywords: 'run 积分 记录 流水 扣费 充值 历史' },
 ]
 

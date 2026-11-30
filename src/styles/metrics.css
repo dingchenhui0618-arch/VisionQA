@@ -1,0 +1,556 @@
+/* 数据看板 v1 —— 一屏看完「总播放 / 总成本 / 每万播放成本」→ 作品表 → 待确认候选 / 未采集。
+   视觉沿用宿主：近白底、发丝线、等宽数字；间距只走 4/8pt 栅格；不用渐变、不用 emoji。
+   采不到的数字一律显示 —（不是 0）：这一页最重要的语义，样式也给它同样的克制。 */
+
+.vq-metrics {
+  --metrics-row-pad: var(--space-3);
+}
+
+/* ---------- 顶部三张卡 ---------- */
+.vq-metric-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-8);
+}
+
+.vq-metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.vq-metric-card-label {
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-normal);
+  letter-spacing: 0.08em;
+}
+
+.vq-metric-card-value {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 34px;
+  font-weight: var(--weight-light);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.vq-metric-card-note {
+  color: var(--faint);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+}
+
+/* ---------- 提示与错误 ---------- */
+.vq-metrics-notice {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-2xs);
+}
+
+.vq-metrics-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--fail);
+  border-radius: var(--radius-sm);
+  background: var(--fail-soft);
+  color: var(--fail);
+  font-size: var(--text-sm);
+}
+
+.vq-metrics-error span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- 分区 ---------- */
+.vq-metrics-section {
+  margin-bottom: var(--space-8);
+}
+
+.vq-metrics .vq-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.vq-metrics .vq-section-head h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.01em;
+}
+
+.vq-metrics-hint {
+  margin: 0 0 var(--space-3);
+  color: var(--faint);
+  font-size: var(--text-2xs);
+  line-height: 1.7;
+}
+
+.vq-metrics-empty-line {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line-faint);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+
+.vq-metrics-empty {
+  padding: var(--space-8);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  text-align: center;
+}
+
+.vq-metrics-empty strong {
+  display: block;
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+
+.vq-metrics-empty p {
+  max-width: 60ch;
+  margin: var(--space-2) auto var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-meta);
+}
+
+/* ---------- 作品表 ---------- */
+.vq-metrics-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.vq-metric-table {
+  width: 100%;
+  min-width: 1040px;
+  border-collapse: collapse;
+}
+
+.vq-metric-table th {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--faint);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.04em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.vq-metric-table td {
+  padding: var(--metrics-row-pad);
+  border-bottom: 1px solid var(--line-faint);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  vertical-align: middle;
+}
+
+.vq-metric-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.vq-metric-row {
+  transition: background-color 0.15s ease;
+}
+
+.vq-metric-row:hover {
+  background: var(--surface);
+}
+
+.vq-metric-table .is-num,
+.vq-metric-table th.is-num {
+  text-align: right;
+}
+
+.vq-metric-table td.is-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vq-metric-plays {
+  font-size: var(--text-body);
+}
+
+.vq-metric-project-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.vq-metric-project {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+
+button.vq-metric-project {
+  cursor: pointer;
+}
+
+button.vq-metric-project:hover {
+  text-decoration: underline;
+}
+
+.vq-metric-project-note {
+  color: var(--faint);
+  font-size: var(--text-2xs);
+}
+
+.vq-metric-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.vq-metric-muted {
+  color: var(--faint);
+  font-size: var(--text-2xs);
+}
+
+.vq-metric-collect {
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+.vq-metric-collect.is-missing {
+  color: var(--warn);
+}
+
+/* ---------- 展开的趋势 ---------- */
+.vq-metric-trend-row td {
+  padding: var(--space-4);
+  background: var(--surface);
+}
+
+.vq-metric-trend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.vq-metric-trend-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.vq-metric-trend-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.vq-metric-trend-head strong {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.vq-metric-spark {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: 64px;
+}
+
+.vq-metric-spark polyline {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.vq-metric-trend-table {
+  width: 100%;
+  max-width: 720px;
+  border-collapse: collapse;
+  font-size: var(--text-2xs);
+}
+
+.vq-metric-trend-table th {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--faint);
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+
+.vq-metric-trend-table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line-faint);
+  color: var(--ink);
+}
+
+.vq-metric-trend-table td.vq-mono {
+  color: var(--muted);
+}
+
+.vq-metric-trend-empty {
+  margin: 0;
+  color: var(--faint);
+  font-size: var(--text-2xs);
+  line-height: 1.7;
+}
+
+/* ---------- 候选 / 未采集 / 已登记链接 ---------- */
+.vq-candidate-list,
+.vq-uncollected-list,
+.vq-metric-link-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  list-style: none;
+}
+
+.vq-candidate,
+.vq-uncollected,
+.vq-metric-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.vq-candidate:last-child,
+.vq-uncollected:last-child,
+.vq-metric-link:last-child {
+  border-bottom: 0;
+}
+
+.vq-candidate-main,
+.vq-uncollected-main,
+.vq-metric-link-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.vq-candidate-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.vq-candidate-title strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vq-candidate-meta,
+.vq-candidate-stats,
+.vq-uncollected-meta,
+.vq-metric-link-meta {
+  color: var(--faint);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+}
+
+.vq-candidate-stats {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.vq-uncollected-project {
+  color: var(--faint);
+  font-size: var(--text-2xs);
+}
+
+.vq-uncollected-main strong,
+.vq-metric-link-main strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vq-metric-link-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  color: var(--muted);
+  transition: color 0.15s ease;
+}
+
+.vq-metric-link-open:hover {
+  color: var(--ink);
+}
+
+/* ---------- 登记表单 ---------- */
+.vq-metric-form {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.vq-metric-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.vq-metric-field > span {
+  color: var(--muted);
+  font-size: var(--text-2xs);
+}
+
+.vq-metric-field.is-2 {
+  grid-column: span 2;
+}
+
+.vq-metric-field.is-3 {
+  grid-column: span 3;
+}
+
+.vq-metric-field.is-7 {
+  grid-column: span 7;
+}
+
+.vq-metric-field input,
+.vq-metric-field select {
+  min-width: 0;
+  height: var(--btn-h-lg);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.vq-metric-field input:focus,
+.vq-metric-field select:focus {
+  border-color: var(--ink);
+  outline: none;
+}
+
+.vq-metric-submit {
+  display: flex;
+  grid-column: span 2;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+.vq-metric-submit .vq-button {
+  width: 100%;
+  justify-content: center;
+}
+
+.vq-metric-link-list {
+  margin-top: var(--space-3);
+}
+
+.vq-metrics-footnote {
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-faint);
+  color: var(--faint);
+  font-size: var(--text-2xs);
+  line-height: 1.7;
+}
+
+/* ---------- 无障碍 ---------- */
+.vq-metrics .vq-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 1100px) {
+  .vq-metric-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vq-metric-form {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .vq-metric-field.is-2,
+  .vq-metric-field.is-3 {
+    grid-column: span 3;
+  }
+
+  .vq-metric-field.is-7 {
+    grid-column: span 6;
+  }
+
+  .vq-metric-submit {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 720px) {
+  .vq-metric-cards,
+  .vq-metric-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vq-metric-field.is-2,
+  .vq-metric-field.is-3,
+  .vq-metric-field.is-7,
+  .vq-metric-submit {
+    grid-column: span 1;
+  }
+
+  .vq-metric-submit .vq-button {
+    width: 100%;
+  }
+
+  .vq-metric-card {
+    padding: var(--space-4);
+  }
+}

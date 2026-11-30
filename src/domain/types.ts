@@ -14,6 +14,8 @@ export type Page =
   | 'templates'
   | 'assets'
   | 'review'
+  // r344：数据看板（替代发布环节：登记上线链接 → 采公开指标 → 成本对照）
+  | 'metrics'
   | 'rooms'
   | 'recharge'
   | 'local'
@@ -33,6 +35,7 @@ export const pageLabels: Record<Page, string> = {
   templates: '模板库',
   assets: '我的资产',
   review: '视觉评审',
+  metrics: '数据看板',
   rooms: '聊天室',
   recharge: '充值',
   local: '本地工作区',

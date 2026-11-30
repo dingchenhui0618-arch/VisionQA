@@ -19,7 +19,7 @@ export type PromoPlacement = (typeof PROMO_PLACEMENTS)[number]
  */
 export const PROMO_PAGES: readonly Page[] = [
   'login', 'overview', 'projects', 'agents', 'agent-editor', 'canvas', 'board', 'runs',
-  'settings', 'radar', 'templates', 'assets', 'review', 'rooms', 'recharge', 'local',
+  'settings', 'radar', 'templates', 'assets', 'review', 'metrics', 'rooms', 'recharge', 'local',
 ]
 
 export type Promo = {

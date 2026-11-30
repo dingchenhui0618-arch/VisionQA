@@ -76,6 +76,8 @@ const USER_PAGES: readonly ShellPage[] = [
   'agents',
   'runs',
   'review',
+  // r344：数据看板
+  'metrics',
   'canvas',
   'board',
   'assets',

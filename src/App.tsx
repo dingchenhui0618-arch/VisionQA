@@ -47,6 +47,8 @@ import RoomsPage from './pages/RoomsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import RechargePage from './pages/RechargePage'
 import { RadarPage } from './pages/RadarPage'
+// r344：数据看板（登记上线链接 → 采公开指标 → 成本对照）
+import { MetricsPage } from './pages/MetricsPage'
 import LocalWorkspacePage from './pages/LocalWorkspacePage'
 import { RequireSession } from './auth/RequireSession'
 import { useSession } from './auth/useSession'
@@ -821,6 +823,14 @@ function Workbench({
             onBrowseTemplates={() => go('templates')}
             onDiscover={() => go('radar')}
             onToast={notify}
+          />
+        )
+      // r344：数据看板。发布环节不做，只做「登记上线链接 → 采公开指标 → 和成本放一起看」
+      case 'metrics':
+        return (
+          <MetricsPage
+            onToast={notify}
+            onOpenProject={(projectId) => navigate({ kind: 'page', page: 'projects', projectId })}
           />
         )
       case 'radar':

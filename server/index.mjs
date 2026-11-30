@@ -87,6 +87,12 @@ import { createChatRouter } from './routes/chat.mjs'
 import { createRoomsRouter } from './routes/rooms.mjs'
 // 智能体接入（r315 1b）：/api/agent/*（Bearer vqc_ 令牌）、/mcp、/visionchat.md
 import { createAgentRouter } from './routes/agent.mjs'
+// 复刻任务协议（r344）：/api/agent/jobs/* 与 /api/agent/tools/* 必须排在 createAgentRouter 之前——
+// agent 路由认领整个 /api/agent 前缀，排在后面就永远轮不到这一组。
+import { createReplicateAgentRouter } from './routes/replicate-agent.mjs'
+import { startReplicateMaintenance } from './replicate-agent.mjs'
+import { createReplicateSpecRouter } from './routes/replicate-spec.mjs'
+import { createMetricsRouter } from './routes/metrics.mjs'
 import { currentUser, listUsers, clientIp, isAdmin } from './auth.mjs'
 import { recordClientError } from './client-errors.mjs'
 import { createReport } from './reports.mjs'
@@ -133,6 +139,12 @@ const featureRoutes = [
   createChatRouter(),
   // 房间（r315）：登录后的多智能体聊天室，成员校验与 SSE 都在自己模块里
   createRoomsRouter(),
+  // 复刻任务协议（r344）：与 agent 路由同一个 /api/agent 前缀，但必须排前面（见文件头的说明）
+  createReplicateAgentRouter(),
+  // 复刻 spec 的门口检查（r344）：只读，dry-run 不落盘不扣费
+  createReplicateSpecRouter(),
+  // 数据看板（r344）：作品上线链接 + 公开指标快照
+  createMetricsRouter(),
   // 智能体接入（r315 1b）：只认 Bearer 令牌，不认 vq_session；/api/agent 在 PUBLIC_API 里豁免登录门
   createAgentRouter(),
   createBillingRouter(),
@@ -1211,6 +1223,9 @@ const listenFd = inheritedListenFd()
 const onListening = () => {
   // 告警哨兵：磁盘水位每 5 分钟看一次（5xx 与上游失败是事件驱动，不用轮询）
   startAlertWatch()
+  // 复刻任务的维护（r344）：每分钟回收过期租约；每 10 分钟清一次 24 小时前的成片目录。
+  // 只在这台机器 9G 磁盘上才有意义——成片不长期留，验完就删。
+  startReplicateMaintenance({ intervalMs: 60 * 1000 })
   logEvent('listen', {
     port: config.port,
     // 有 socket 激活时端口由 systemd 握着，重启不断开——发版不再有几秒 502

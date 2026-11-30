@@ -25,10 +25,11 @@ function toolBlock() {
 
 // r313：工具区只剩四项能力；「我的资产」提到工作台之下，「工作流」收成管理员 beta 单独一项。
 // 名字仍然互不共用：工作流是工作流，无限画布是无限画布。
-test('工具区：快捷创作 / 无限画布 / 视觉评审 / 积分记录；资产挂工作台，工作流单独一项', () => {
+test('工具区：快捷创作 / 无限画布 / 视觉评审 / 数据看板 / 积分记录；资产挂工作台，工作流单独一项', () => {
   const block = toolBlock()
   const ids = [...block.matchAll(/\{\s*id:\s*'([a-z-]+)'/g)].map((m) => m[1])
-  assert.deepEqual(ids, ['agents', 'board', 'review', 'runs'], '工具区变了：工作流与无限画布要各占一项')
+  // r344：数据看板插在视觉评审与积分记录之间（看效果与看花费挨着）
+  assert.deepEqual(ids, ['agents', 'board', 'review', 'metrics', 'runs'], '工具区变了：工作流与无限画布要各占一项')
   const board = block.slice(block.indexOf("id: 'board'"), block.indexOf("id: 'review'"))
   assert.match(board, /label: '无限画布'/, '外部那张画布叫「无限画布」')
 

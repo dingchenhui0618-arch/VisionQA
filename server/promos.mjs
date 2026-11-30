@@ -32,7 +32,7 @@ export const PROMO_PLACEMENT_LABELS = {
  */
 export const PROMO_PAGES = [
   'login', 'overview', 'projects', 'agents', 'agent-editor', 'canvas', 'board', 'runs',
-  'settings', 'radar', 'templates', 'assets', 'review', 'rooms', 'recharge', 'local',
+  'settings', 'radar', 'templates', 'assets', 'review', 'metrics', 'rooms', 'recharge', 'local',
 ]
 
 export const PROMO_LIMITS = {
