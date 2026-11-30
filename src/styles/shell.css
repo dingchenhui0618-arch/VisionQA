@@ -1773,7 +1773,7 @@ body:has(.drawer-backdrop) .vq-toast {
   display: grid;
   gap: 16px;
   max-width: 520px;
-  margin-top: 9vh;
+  margin-top: 12vh;
 }
 
 .vq-login-brand-body h1 {
@@ -1793,9 +1793,11 @@ body:has(.drawer-backdrop) .vq-toast {
 }
 
 .vq-login-facts {
+  /* r349：只留编号与标题，四步排成 2×2，别再一行一句解释 */
   display: grid;
-  gap: 16px;
-  margin: 4px 0 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 32px;
+  margin: 16px 0 0;
   padding: 24px 0 0;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   list-style: none;
@@ -1803,7 +1805,7 @@ body:has(.drawer-backdrop) .vq-toast {
 
 .vq-login-facts li {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   align-items: baseline;
 }
 
@@ -1815,15 +1817,9 @@ body:has(.drawer-backdrop) .vq-toast {
 
 .vq-login-facts strong {
   display: block;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
-}
-
-.vq-login-facts p {
-  margin: 4px 0 0;
-  color: rgba(255, 255, 255, 0.52);
-  font-size: 14px;
-  line-height: 1.65;
+  letter-spacing: -0.01em;
 }
 
 .vq-login-evidence {
@@ -1924,8 +1920,8 @@ body:has(.drawer-backdrop) .vq-toast {
 
 .vq-login-form-head {
   display: grid;
-  gap: 8px;
-  margin-bottom: 2px;
+  gap: 4px;
+  margin-bottom: 8px;
 }
 
 .vq-login-form-head h2 {

@@ -386,31 +386,19 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
           <ul className="vq-login-facts">
             <li>
               <span className="vq-login-label">01</span>
-              <div>
-                <strong>找参考</strong>
-                <p>按平台与关键词检索公开内容，看互动与结构；只存链接与结构，不下载原片。</p>
-              </div>
+              <strong>找参考</strong>
             </li>
             <li>
               <span className="vq-login-label">02</span>
-              <div>
-                <strong>一键复刻</strong>
-                <p>一条爆款变成一份 spec：平台出参数与脚本，本机执行器按步骤出片，可改可重跑。</p>
-              </div>
+              <strong>一键复刻</strong>
             </li>
             <li>
               <span className="vq-login-label">03</span>
-              <div>
-                <strong>视觉评审</strong>
-                <p>结论只有通过、待确认、问题三种，每条都指向画面上的具体区域。</p>
-              </div>
+              <strong>视觉评审</strong>
             </li>
             <li>
               <span className="vq-login-label">04</span>
-              <div>
-                <strong>数据看板</strong>
-                <p>登记上线链接采公开指标；每万播放成本算得出来，采不到就写「未采集」。</p>
-              </div>
+              <strong>数据看板</strong>
             </li>
           </ul>
         </div>
@@ -462,15 +450,6 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
           <div className="vq-login-form-head">
             <span className="vq-login-label">{isSignup ? 'Create account' : 'Sign in'}</span>
             <h2>{isSignup ? '创建账号' : '登录 VisionQA'}</h2>
-            <p>
-              {isSignup
-                ? '注册完直接进入工作台。昵称只是显示名，可以稍后再补。'
-                : smsMode
-                  ? '用开通时登记的手机号收验证码。会话由服务端校验，凭据不进浏览器存储。'
-                  : internal
-                    ? '用手机号或邮箱继续。会话由服务端校验，凭据不进浏览器存储。'
-                    : '用手机号或邮箱继续。登录状态会安全保存，凭据不留在浏览器里。'}
-            </p>
           </div>
 
           {canSignup && (
