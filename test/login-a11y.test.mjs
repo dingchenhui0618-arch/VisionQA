@@ -56,7 +56,8 @@ test('输入框里的图标按钮与勾选框按手指尺寸来', () => {
 })
 
 test('深色品牌栏的次要文字至少 4.5:1', () => {
-  const targets = ['.vq-login-facts .vq-mono', '.vq-login-evidence-meta', '.vq-login-evidence-meta .vq-mono', '.vq-login-brand-foot .vq-mono']
+  // r348：登录页不再混等宽体，这几个选择器里的 .vq-mono 统一改成 .vq-login-label
+  const targets = ['.vq-login-facts .vq-login-label', '.vq-login-evidence-meta', '.vq-login-evidence-meta .vq-login-label', '.vq-login-brand-foot .vq-login-label']
   for (const selector of targets) {
     const color = decl(ruleBody(selector), 'color')
     const alpha = color.match(/rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/)

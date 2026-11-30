@@ -72,6 +72,14 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
   // 注册开关与密码长度由后端下发；登录页不再展示任何演示账号或口令。
   // 首屏默认不显示注册入口（跟服务端 fail-closed 一致），拿到配置再放开。
   const [registrationEnabled, setRegistrationEnabled] = useState(false)
+  // r348：手机号自助注册（后端 phoneRegistration = 注册开启 + 短信通道可用）
+  const [phoneRegistration, setPhoneRegistration] = useState(false)
+  const [signupChannel, setSignupChannel] = useState<'phone' | 'email'>('email')
+  const [regPhone, setRegPhone] = useState('')
+  const [regCode, setRegCode] = useState('')
+  const [regSending, setRegSending] = useState(false)
+  const [regCooldown, setRegCooldown] = useState(0)
+  const [regHint, setRegHint] = useState('')
   // 服务端配了邮件通道才提供自助找回；没配就如实说「找管理员」，不摆一个点了没用的入口。
   const [passwordReset, setPasswordReset] = useState(false)
   // 短信验证码登录：只有后台配了短信通道（并且签名 / 模板 / 密钥齐）才显示这个切换。
@@ -100,6 +108,9 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
       .then((config) => {
         if (!active) return
         setRegistrationEnabled(config.registrationEnabled)
+        setPhoneRegistration(Boolean(config.phoneRegistration))
+        // 手机号能注册时默认就手机号：这是新用户手上唯一一定有的东西
+        if (config.phoneRegistration) setSignupChannel('phone')
         if (config.minPasswordLength > 0) setMinPasswordLength(config.minPasswordLength)
         if (config.passwordPolicy) setPasswordPolicy(config.passwordPolicy)
         setPasswordReset(Boolean(config.passwordReset))
@@ -121,6 +132,38 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
     const timer = window.setInterval(() => setSmsCooldown((value) => (value <= 1 ? 0 : value - 1)), 1000)
     return () => window.clearInterval(timer)
   }, [smsCooldown])
+
+  // 注册用的发码冷却与登录分开：两处状态各自计时，互不干扰。
+  useEffect(() => {
+    if (regCooldown <= 0) return
+    const timer = window.setInterval(() => setRegCooldown((value) => (value <= 1 ? 0 : value - 1)), 1000)
+    return () => window.clearInterval(timer)
+  }, [regCooldown])
+
+  /** 注册发码：purpose=register，服务端允许「还没注册的号码」收码；已注册会回 409。 */
+  const sendRegisterCode = async () => {
+    if (regSending || regCooldown > 0 || busy) return
+    const digits = regPhone.replace(/[^0-9]/g, '')
+    if (!/^1[3-9][0-9]{9}$/.test(digits)) {
+      setErrors({ phone: '请输入 11 位国内手机号' })
+      return
+    }
+    setErrors((previous) => ({ ...previous, phone: undefined, code: undefined }))
+    setRegHint('')
+    setRegSending(true)
+    try {
+      const result = await sendSmsCode(digits, 'register')
+      setRegCooldown(Number(result.cooldownSec) || 60)
+      setRegHint(result.message || '验证码已发出')
+    } catch (error) {
+      const detail = error as { status?: number; message?: string; field?: string; code?: string }
+      if (detail?.code === 'PHONE_TAKEN') setErrors({ phone: detail.message || '这个手机号已经注册，直接登录' })
+      else if (detail?.status === 429) setRegHint(detail.message || '发送太频繁，请稍等')
+      else setErrors({ form: detail?.message || '验证码没发出去，请稍后重试' })
+    } finally {
+      setRegSending(false)
+    }
+  }
 
   const sendCode = async () => {
     if (smsSending || smsCooldown > 0) return
@@ -198,14 +241,22 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
 
     const trimmedEmail = email.trim()
     const trimmedName = name.trim()
+    // 注册走手机号还是邮箱（r348）：手机号这一路不校验邮箱，改校验号码与验证码。
+    const phoneMode = isSignup && phoneRegistration && signupChannel === 'phone'
+    const regDigits = regPhone.replace(/[^0-9]/g, '')
     const nextErrors: FormErrors = {}
-    if (!trimmedEmail) nextErrors.email = isSignup ? '请输入邮箱' : '请输入手机号或邮箱'
-    else if (trimmedEmail.includes('@')) {
-      if (!EMAIL_PATTERN.test(trimmedEmail)) nextErrors.email = '邮箱格式看起来不太对'
-    } else if (isSignup) {
-      nextErrors.email = '注册需要邮箱'
-    } else if (trimmedEmail.length < 4 || trimmedEmail.length > 64) {
-      nextErrors.email = '用户名 4-64 位'
+    if (phoneMode) {
+      if (!/^1[3-9][0-9]{9}$/.test(regDigits)) nextErrors.phone = '请输入 11 位国内手机号'
+      if (!/^[0-9]{4,8}$/.test(regCode.trim())) nextErrors.code = '请输入短信里的验证码'
+    } else {
+      if (!trimmedEmail) nextErrors.email = isSignup ? '请输入邮箱' : '请输入手机号或邮箱'
+      else if (trimmedEmail.includes('@')) {
+        if (!EMAIL_PATTERN.test(trimmedEmail)) nextErrors.email = '邮箱格式看起来不太对'
+      } else if (isSignup) {
+        nextErrors.email = '注册需要邮箱'
+      } else if (trimmedEmail.length < 4 || trimmedEmail.length > 64) {
+        nextErrors.email = '用户名 4-64 位'
+      }
     }
     if (isSignup) {
       // 只有注册校验密码长度，长度取后端下发的 minPasswordLength。
@@ -219,7 +270,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
     }
 
     setInfo('')
-    if (nextErrors.email || nextErrors.password || nextErrors.name || nextErrors.terms) {
+    if (nextErrors.email || nextErrors.phone || nextErrors.code || nextErrors.password || nextErrors.name || nextErrors.terms) {
       setErrors(nextErrors)
       return
     }
@@ -228,27 +279,32 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
     setBusy(true)
     let created = false
     try {
+      const signupPayload = phoneMode
+        ? {
+            phone: regDigits,
+            smsCode: regCode.trim(),
+            password,
+            name: trimmedName || undefined,
+            acceptedTerms,
+            termsVersion: site.termsVersion,
+          }
+        : {
+            email: trimmedEmail,
+            password,
+            name: trimmedName || undefined,
+            acceptedTerms,
+            termsVersion: site.termsVersion,
+          }
       if (mode === 'signup') {
         if (onRegister) {
-          await onRegister({
-            email: trimmedEmail,
-            password,
-            name: trimmedName || undefined,
-            acceptedTerms,
-            termsVersion: site.termsVersion,
-          })
+          await onRegister(signupPayload)
           leaveAuthLink()
         } else {
-          await registerAccount({
-            email: trimmedEmail,
-            password,
-            name: trimmedName || undefined,
-            acceptedTerms,
-            termsVersion: site.termsVersion,
-          })
+          await registerAccount(signupPayload)
           created = true
           setInfo('账号已创建，正在建立会话…')
-          await onSignIn({ email: trimmedEmail, password, remember })
+          // 手机号注册完用手机号补一次登录（login 认 login_name）
+          await onSignIn({ email: phoneMode ? regDigits : trimmedEmail, password, remember })
           leaveAuthLink()
         }
       } else {
@@ -460,6 +516,105 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
           )}
 
           <form className="vq-login-form" onSubmit={submit} noValidate>
+            {/* r348：注册方式切换。手机号是默认路线（新用户手上一定有的东西）。 */}
+            {isSignup && phoneRegistration ? (
+              <div className="vq-login-modes" role="group" aria-label="注册方式">
+                <button
+                  type="button"
+                  className="vq-login-mode"
+                  aria-pressed={signupChannel === 'phone'}
+                  onClick={() => {
+                    if (busy) return
+                    setSignupChannel('phone')
+                    setErrors({})
+                  }}
+                  disabled={busy}
+                >
+                  手机号
+                </button>
+                <button
+                  type="button"
+                  className="vq-login-mode"
+                  aria-pressed={signupChannel === 'email'}
+                  onClick={() => {
+                    if (busy) return
+                    setSignupChannel('email')
+                    setErrors({})
+                  }}
+                  disabled={busy}
+                >
+                  邮箱
+                </button>
+              </div>
+            ) : null}
+
+            {isSignup && phoneRegistration && signupChannel === 'phone' ? (
+              <>
+                <div className="vq-field">
+                  <label className="vq-field-label" htmlFor="vq-reg-phone">
+                    手机号 <em className="vq-login-label">phone</em>
+                  </label>
+                  <span className={`vq-input${errors.phone ? ' is-invalid' : ''}`}>
+                    <Smartphone size={15} />
+                    <input
+                      id="vq-reg-phone"
+                      type="tel"
+                      name="regPhone"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder="11 位手机号"
+                      value={regPhone}
+                      onChange={(event) => {
+                        setRegPhone(event.target.value)
+                        if (errors.phone) setErrors((previous) => ({ ...previous, phone: undefined }))
+                      }}
+                      aria-invalid={Boolean(errors.phone)}
+                      disabled={busy}
+                    />
+                    <button
+                      type="button"
+                      className="vq-input-action vq-input-action--wide"
+                      onClick={() => void sendRegisterCode()}
+                      disabled={busy || regSending || regCooldown > 0}
+                    >
+                      {regCooldown > 0 ? regCooldown + 's' : regSending ? '发送中' : '获取验证码'}
+                    </button>
+                  </span>
+                  {errors.phone ? (
+                    <span className="vq-field-error">{errors.phone}</span>
+                  ) : regHint ? (
+                    <span className="vq-field-hint is-ok">{regHint}</span>
+                  ) : (
+                    <span className="vq-field-hint">验证码 5 分钟内有效，60 秒后可重发。</span>
+                  )}
+                </div>
+                <div className="vq-field">
+                  <label className="vq-field-label" htmlFor="vq-reg-code">
+                    验证码 <em className="vq-login-label">sms code</em>
+                  </label>
+                  <span className={`vq-input${errors.code ? ' is-invalid' : ''}`}>
+                    <Lock size={15} />
+                    <input
+                      id="vq-reg-code"
+                      type="text"
+                      name="regCode"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      placeholder="短信里的 6 位数字"
+                      value={regCode}
+                      onChange={(event) => {
+                        setRegCode(event.target.value)
+                        if (errors.code) setErrors((previous) => ({ ...previous, code: undefined }))
+                      }}
+                      aria-invalid={Boolean(errors.code)}
+                      disabled={busy}
+                    />
+                  </span>
+                  {errors.code ? <span className="vq-field-error">{errors.code}</span> : null}
+                </div>
+              </>
+            ) : null}
+
             {!isSignup && smsConfig && onSignInSms ? (
               <div className="vq-login-modes" role="group" aria-label="登录方式">
                 <button
@@ -568,7 +723,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
                   {smsHint && !errors.code ? <span className="vq-field-hint is-ok">{smsHint}</span> : null}
                 </div>
               </>
-            ) : (
+            ) : isSignup && phoneRegistration && signupChannel === 'phone' ? null : (
               <div className="vq-field">
                 <label className="vq-field-label" htmlFor="vq-email">
                   {isSignup ? '邮箱' : '手机号或邮箱'} <em className="vq-login-label">{isSignup ? 'email' : 'phone / email'}</em>

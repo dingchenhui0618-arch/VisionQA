@@ -1696,17 +1696,11 @@ body:has(.drawer-backdrop) .vq-toast {
 
 /* ---------- 登录页 ---------- */
 
-/* 登录页（r348）：整页收进一层面框——首页是产品的第一屏，给它一个边界，别像网页在裸奔。 */
 .vq-login {
   display: grid;
   grid-template-columns: minmax(420px, 1.05fr) minmax(420px, 0.95fr);
-  min-height: calc(100vh - 20px);
-  margin: 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04);
+  min-height: 100vh;
+  background: var(--canvas);
 }
 
 /* 登录页里的说明文字统一走 UI 字体（不再混等宽体）：字号与字重分层，跟站内其它页一致。 */
@@ -1919,7 +1913,13 @@ body:has(.drawer-backdrop) .vq-toast {
   display: grid;
   gap: 16px;
   width: 100%;
-  max-width: 356px;
+  max-width: 372px;
+  /* r348：用户要的「外面一层边框」是这一块卡片，不是整页 */
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04);
 }
 
 .vq-login-form-head {

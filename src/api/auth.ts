@@ -49,14 +49,17 @@ export type TotpSetup = {
   backupCodes: string[]
 }
 
+/** 注册两种方式（r348）：邮箱，或「手机号 + 短信验证码」；二选一，服务端按有没有 phone 分流。 */
 export type RegisterPayload = {
-  email: string
+  email?: string
+  phone?: string
+  smsCode?: string
   password: string
   name?: string
   /** 注册必须带：真的勾选了，且同意的是当前这一版条款 */
   acceptedTerms: boolean
   termsVersion: string
-  /** 邀请制：注册全局关闭时，凭这枚码开号（服务端只在这里收明文码） */
+  /** 邀请制：注册全局关闭时，凭这枚码开号（服务端只在这里收明文码；r347 起界面不再展示） */
   inviteCode?: string
 }
 
@@ -64,6 +67,8 @@ export type AuthConfig = {
   registrationEnabled: boolean
   /** 邀请制始终可用：即使全局注册关闭，持有效邀请码也能自助开号 */
   inviteRegistration?: boolean
+  /** 手机号自助注册 = 注册开着 + 短信通道可用（r348）；前端据此决定注册页给不给手机号这一路 */
+  phoneRegistration?: boolean
   /** 注册密码最小长度由后端下发（login 不校验长度，老密码不受影响）。 */
   minPasswordLength: number
   /** 完整口令规则的一句话说明，直接显示在注册表单下面。 */
@@ -157,10 +162,11 @@ export async function loginTotp(challenge: string, code: string): Promise<{ user
 }
 
 /** 短信验证码登录：请服务端发一条码。成功与否都不判断「这个号码有没有账号」。 */
-export function sendSmsCode(phone: string): Promise<SmsCodeSent> {
+export function sendSmsCode(phone: string, purpose: 'login' | 'register' = 'login'): Promise<SmsCodeSent> {
   return request<SmsCodeSent>('/api/auth/sms/send', {
     method: 'POST',
-    body: JSON.stringify({ phone }),
+    // purpose=register 时服务端允许「还没注册的号码」收码；login 只给已有账号发（r348）
+    body: JSON.stringify({ phone, purpose }),
   })
 }
 

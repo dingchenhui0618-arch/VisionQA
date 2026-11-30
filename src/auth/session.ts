@@ -48,12 +48,16 @@ export type SmsSignInInput = {
 }
 
 export type RegisterInput = {
-  email: string
+  /** 邮箱注册：与 phone 二选一（r348 起手机号也能注册） */
+  email?: string
+  /** 手机号注册：带上这一轮收到的短信验证码 */
+  phone?: string
+  smsCode?: string
   password: string
   name?: string
   acceptedTerms: boolean
   termsVersion: string
-  /** 邀请制：注册关闭时凭这枚码开号 */
+  /** 邀请制：注册关闭时凭这枚码开号（界面已不再展示，保留给老链接） */
   inviteCode?: string
 }
 
@@ -326,22 +330,32 @@ export async function verifyTwoFactor(challenge: string, code: string, remember:
 
 /** 注册：后端 201 同时下发会话 cookie，注册完即为登录态，不再补一次 login。 */
 export async function register(input: RegisterInput): Promise<Session> {
-  const email = normalizeEmail(input.email)
-  assertEmail(email)
   assertPasswordPresent(input.password)
-
-  // 昵称可以留空：后端会用邮箱前缀补一个显示名。
+  // 昵称可以留空：后端会用邮箱前缀 / 手机号后四位补一个显示名。
   const name = input.name?.trim() ?? ''
   assertName(name)
+  const payload: Parameters<typeof requestRegister>[0] = {
+    password: input.password,
+    name: name || undefined,
+    acceptedTerms: input.acceptedTerms,
+    termsVersion: input.termsVersion,
+  }
+  if (String(input.phone || '').trim()) {
+    // 手机号这一路：先校验格式与验证码，再交给服务端（服务端还会再验一次码，防重放）
+    const phone = normalizePhone(String(input.phone || ''))
+    if (!PHONE_PATTERN.test(phone)) throw new AuthError('phone', '请输入 11 位国内手机号')
+    const smsCode = String(input.smsCode || '').replace(/\s+/g, '')
+    if (!/^[0-9]{4,8}$/.test(smsCode)) throw new AuthError('code', '请输入短信里的验证码')
+    payload.phone = phone
+    payload.smsCode = smsCode
+  } else {
+    const email = normalizeEmail(String(input.email || ''))
+    assertEmail(email)
+    payload.email = email
+    payload.inviteCode = input.inviteCode?.trim() || undefined
+  }
   try {
-    const user = await requestRegister({
-      email,
-      password: input.password,
-      name: name || undefined,
-      acceptedTerms: input.acceptedTerms,
-      termsVersion: input.termsVersion,
-      inviteCode: input.inviteCode?.trim() || undefined,
-    })
+    const user = await requestRegister(payload)
     const session = createSession(user, true)
     persistSession(session)
     return session
