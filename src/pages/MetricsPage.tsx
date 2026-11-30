@@ -402,7 +402,8 @@ export function MetricsPage({ onToast, onOpenProject }: {
         <MetricCard
           label="总播放"
           value={formatCount(totals?.plays ?? null)}
-          note={totalsNote + (totals?.playsPartial ? ' · 小红书不返回播放量，合计只算已采到的部分' : '')}
+          /* 短一点：口径细节（小红书不返回播放量）在页脚那句里已经写明，卡片这行不换行才撑得住首屏 */
+          note={totalsNote + (totals?.playsPartial ? ' · 只算已采到的部分' : '')}
         />
         <MetricCard
           label="总成本"

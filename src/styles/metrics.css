@@ -561,3 +561,52 @@ button.vq-metric-project:hover {
     padding: var(--space-4);
   }
 }
+/* 窄屏（≤720px）：作品表不再横滚，直接砍掉次要列——平台 / 耗时 / 发布风险 / 采集。
+   为什么不是靠 overflow 裁：实测 390 下容器已经 288 宽、内部 scrollWidth 1040，
+   但 document.scrollWidth 仍被撑到 1036（表格的 min-width 绕过了裁剪层）；砍列是唯一稳的解法。
+   平台信息仍在「作品」格里（平台胶囊）。 */
+@media (max-width: 720px) {
+  .vq-metric-table {
+    min-width: 0;
+    width: 100%;
+    /* 单元格不吃 max-width：固定布局 + 100% 才是窄屏唯一稳的收窄方式（实测 390 下以前是 493 宽） */
+    table-layout: fixed;
+  }
+  .vq-metric-table th,
+  .vq-metric-table td {
+    padding: var(--space-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .vq-metric-table th:nth-child(2),
+  .vq-metric-table td:nth-child(2),
+  .vq-metric-table th:nth-child(4),
+  .vq-metric-table td:nth-child(4),
+  .vq-metric-table th:nth-child(5),
+  .vq-metric-table td:nth-child(5),
+  .vq-metric-table th:nth-child(8),
+  .vq-metric-table td:nth-child(8) {
+    display: none;
+  }
+  .vq-metric-table td:first-child {
+    max-width: 148px;
+  }
+  /* 未采集 / 候选那几行的按钮在 390 下会顶出右边 5px：允许换行，按钮独占一行 */
+  .vq-candidate,
+  .vq-uncollected,
+  .vq-metric-link {
+    flex-wrap: wrap;
+  }
+  .vq-candidate .vq-button,
+  .vq-uncollected .vq-button,
+  .vq-metric-link .vq-button {
+    width: 100%;
+  }
+  /* 表格里的「趋势」是一个纯图标按钮：窄屏给它 28px，别让它把最后一列顶出去 */
+  .vq-metric-table td:last-child .vq-button {
+    width: 28px;
+    min-width: 28px;
+    padding: 0;
+  }
+}
+
