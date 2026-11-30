@@ -12,7 +12,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { Readable } from 'node:stream'
-import ffmpegPath from 'ffmpeg-static'
 
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'vq-replicate-'))
 process.env.DATA_DIR = DATA_DIR
@@ -215,13 +214,30 @@ async function completeRequiredSteps(agent, jobId) {
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
-// ── 成片：ffmpeg-static 现场生成 1 秒 9:16 mp4（合法），再生成纯黑 / 16:9 两种反例──
+// ── 成片：ffmpeg 现场生成 1 秒 9:16 mp4（合法），再生成纯黑 / 16:9 两种反例──
+// CI 的 npm ci 不跑 postinstall，ffmpeg-static 只剩空壳路径；server 侧会退到 PATH 上的 ffmpeg。
+// 本机两个都探不到，就把依赖 ffmpeg 的用例 skip 掉——宁可在本机真跑，也不在 CI 上假绿。
+const bins = core.replicateBinaries()
+function canRun(binary) {
+  try {
+    execFileSync(binary, ['-version'], { stdio: 'ignore' })
+    return binary
+  } catch {
+    return ''
+  }
+}
+const FFMPEG_BIN = canRun(bins.ffmpeg)
+const FFPROBE_BIN = canRun(bins.ffprobe)
+const VIDEO_SKIP = FFMPEG_BIN && FFPROBE_BIN
+  ? false
+  : '本机没有可用的 ffmpeg/ffprobe（静态包未下载、PATH 上也没有），成片相关用例跳过'
 const FIXTURES = path.join(DATA_DIR, 'fixtures')
 fs.mkdirSync(FIXTURES, { recursive: true })
 
 function encode(name, input) {
   const out = path.join(FIXTURES, name)
-  execFileSync(ffmpegPath, [
+  if (!FFMPEG_BIN) return Buffer.alloc(0)
+  execFileSync(FFMPEG_BIN, [
     '-y', '-v', 'error',
     '-f', 'lavfi', '-i', input,
     '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-t', '1', out,
@@ -576,7 +592,7 @@ test('finish 闸：前 5 步没全 done 回 409 STEPS_INCOMPLETE，带 pending �
   assert.equal(view.json().job.status, 'running', '状态不齐不该把任务打死，补完还能交')
 })
 
-test('finish 闸：5 步齐 + review pending 可以交片；review 留给人审', async () => {
+test('finish 闸：5 步齐 + review pending 可以交片；review 留给人审', { skip: VIDEO_SKIP }, async () => {
   const agent = newAgent()
   const job = makeJob(agent)
   await claim(agent)
@@ -597,7 +613,7 @@ test('finish 闸：5 步齐 + review pending 可以交片；review 留给人审'
   assert.equal(review.status, 'pending', 'review 是交付后人审，交片时允许 pending')
 })
 
-test('finish：合法 1 秒 9:16 mp4 → done；落盘、校验清单全绿；不能交第二次', async () => {
+test('finish：合法 1 秒 9:16 mp4 → done；落盘、校验清单全绿；不能交第二次', { skip: VIDEO_SKIP }, async () => {
   const agent = newAgent()
   const job = makeJob(agent)
   await claim(agent)
@@ -633,7 +649,7 @@ test('finish：合法 1 秒 9:16 mp4 → done；落盘、校验清单全绿；�
   assert.equal(again.statusCode, 409, '已完成的任务不能覆盖交片')
 })
 
-test('finish 坏文件 422：不是一个能解码的 mp4，任务停在 failed', async () => {
+test('finish 坏文件 422：不是一个能解码的 mp4，任务停在 failed', { skip: VIDEO_SKIP }, async () => {
   const agent = newAgent()
   const job = makeJob(agent)
   await claim(agent)
@@ -650,7 +666,7 @@ test('finish 坏文件 422：不是一个能解码的 mp4，任务停在 failed'
   assert.equal(view.json().job.error, 'finish_invalid')
 })
 
-test('finish 纯黑首帧 422：亮度 < 12 判黑（ffmpeg 抽第 0 帧真算）', async () => {
+test('finish 纯黑首帧 422：亮度 < 12 判黑（ffmpeg 抽第 0 帧真算）', { skip: VIDEO_SKIP }, async () => {
   const agent = newAgent()
   const job = makeJob(agent)
   await claim(agent)
@@ -667,7 +683,7 @@ test('finish 纯黑首帧 422：亮度 < 12 判黑（ffmpeg 抽第 0 帧真算�
   assert.ok(luma.got < 12, '纯黑帧亮度要小于 12，实际 ' + luma.got)
 })
 
-test('finish 比例不对 422：16:9 的成片不能交 9:16 的任务', async () => {
+test('finish 比例不对 422：16:9 的成片不能交 9:16 的任务', { skip: VIDEO_SKIP }, async () => {
   const agent = newAgent()
   const job = makeJob(agent)
   await claim(agent)
@@ -682,7 +698,7 @@ test('finish 比例不对 422：16:9 的成片不能交 9:16 的任务', async (
   assert.equal(ratio.ok, false)
 })
 
-test('finish 缺件 / manifest 不是 JSON：422，且任务还在跑（可以补交）', async () => {
+test('finish 缺件 / manifest 不是 JSON：422，且任务还在跑（可以补交）', { skip: VIDEO_SKIP }, async () => {
   const agent = newAgent()
   const job = makeJob(agent)
   await claim(agent)

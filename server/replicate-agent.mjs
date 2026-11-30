@@ -22,8 +22,28 @@ import { config } from './config.mjs'
 import { ASSERTIONS, BLACK_LUMA_MIN, STEP_IDS, TOOL_CREDITS } from './replicate-spec.mjs'
 
 const run = promisify(execFile)
-const FFMPEG = ffmpegPath
-const FFPROBE = ffprobeStatic.path
+
+/**
+ * 静态二进制优先（生产：node_modules 里那两个），找不到就退到 PATH 上的 ffmpeg / ffprobe。
+ * 为什么要退：CI 的 `npm ci` 不跑 postinstall（供应链安全），静态包只剩一个空壳路径，
+ * 直接 exec 就是 ENOENT——而 GitHub 的 ubuntu runner 自带 ffmpeg/ffprobe，退到 PATH 就能真跑。
+ */
+function resolveBinary(candidate, fallback) {
+  try {
+    if (candidate && fs.existsSync(candidate)) return candidate
+  } catch {
+    // 路径探不了就当没有，别让一次 stat 失败把服务起不来
+  }
+  return fallback
+}
+
+const FFMPEG = resolveBinary(ffmpegPath, 'ffmpeg')
+const FFPROBE = resolveBinary(ffprobeStatic && ffprobeStatic.path, 'ffprobe')
+
+/** 给测试与运维看的：这两个二进制实际解析成了什么，以及是不是静态包那份。 */
+export function replicateBinaries() {
+  return { ffmpeg: FFMPEG, ffprobe: FFPROBE, static: FFMPEG === ffmpegPath, fallback: FFMPEG !== ffmpegPath }
+}
 
 const MB = 1024 * 1024
 const LF = String.fromCharCode(10)
