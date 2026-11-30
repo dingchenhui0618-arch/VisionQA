@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ScanSearch, ShieldCheck, Smartphone, Ticket, User } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ScanSearch, ShieldCheck, Smartphone, User } from 'lucide-react'
 import {
   AuthError,
   DEFAULT_MIN_PASSWORD_LENGTH,
@@ -10,10 +10,11 @@ import {
   register as registerAccount,
 } from '../auth/session'
 import type { RegisterInput, Session, SignInInput, SmsSignInInput } from '../auth/session'
-import { checkInvite, forgotPassword, getAuthConfig, sendSmsCode } from '../api/auth'
-import type { InviteState, SmsLoginConfig } from '../api/auth'
+import { forgotPassword, getAuthConfig, sendSmsCode } from '../api/auth'
+import type { SmsLoginConfig } from '../api/auth'
 import { useSiteInfo, useUiMode } from '../api/app'
 import { FeedbackModal } from '../components/FeedbackModal'
+import { TiltCard } from '../components/TiltCard'
 import '../styles/shell.css'
 
 type Mode = 'signin' | 'signup'
@@ -22,33 +23,20 @@ type FormErrors = { email?: string; phone?: string; password?: string; name?: st
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-// 邀请链接形如 #/register?code=VQ-XXXX-XXXX：直接进注册态并预填，对方不用再翻消息找码。
-function inviteFromHash(): { code: string; signup: boolean } {
-  if (typeof window === 'undefined') return { code: '', signup: false }
+// r347：邀请码从注册流程里整段拿掉（自助注册已经开放）。#/register 仍然直接进注册态，
+// 但地址里带的 ?code= 不再消费——老邀请链接打开也只是进到注册页，不会报「码无效」。
+function signupFromHash(): boolean {
+  if (typeof window === 'undefined') return false
   const raw = window.location.hash.replace(/^#/, '')
-  const [pathPart, queryPart = ''] = raw.split('?')
-  const params = new URLSearchParams(queryPart)
-  return { code: params.get('code') || '', signup: /^\/register\b/.test(pathPart) || params.has('code') }
+  const [pathPart] = raw.split('?')
+  return /^\/register\b/.test(pathPart)
 }
 
-// 注册成功后把 #/register?code=... 收拾干净：工作台已经进来了，地址栏不该还挂着邀请码。
+// 注册成功后把 #/register 收拾干净：工作台已经进来了，地址栏不该还挂着注册地址。
 function leaveAuthLink(): void {
   if (/^#\/(?:register|login)(?:[?]|$)/.test(window.location.hash)) {
     window.history.replaceState(null, '', '#/overview')
   }
-}
-
-function inviteHintOf(state: InviteState | null, checking: boolean): string {
-  if (checking) return '正在核对邀请码…'
-  if (!state) return ''
-  if (state.valid) {
-    const credits = Number(state.credits || 0)
-    return '邀请码可用' + (credits > 0 ? '，注册后额外赠送 ' + credits + ' 积分' : '，注册后直接开号')
-  }
-  if (state.reason === 'used') return '这枚邀请码已经用完了，请联系管理员再要一枚'
-  if (state.reason === 'revoked') return '这枚邀请码已被撤销，请联系管理员换一枚'
-  if (state.reason === 'expired') return '这枚邀请码已过期，请联系管理员换一枚'
-  return '邀请码无效，请核对完整邀请码'
 }
 
 type Props = {
@@ -68,7 +56,7 @@ type Props = {
 export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyTwoFactor }: Props) {
   const { internal } = useUiMode()
   const site = useSiteInfo()
-  const [mode, setMode] = useState<Mode>(() => (inviteFromHash().signup ? 'signup' : 'signin'))
+  const [mode, setMode] = useState<Mode>(() => (signupFromHash() ? 'signup' : 'signin'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
@@ -84,11 +72,6 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
   // 注册开关与密码长度由后端下发；登录页不再展示任何演示账号或口令。
   // 首屏默认不显示注册入口（跟服务端 fail-closed 一致），拿到配置再放开。
   const [registrationEnabled, setRegistrationEnabled] = useState(false)
-  // 邀请制始终可用：注册全局关闭时，凭有效邀请码仍能自助开号
-  const [inviteRegistration, setInviteRegistration] = useState(false)
-  const [inviteCode, setInviteCode] = useState(() => inviteFromHash().code)
-  const [invite, setInvite] = useState<InviteState | null>(null)
-  const [checkingInvite, setCheckingInvite] = useState(false)
   // 服务端配了邮件通道才提供自助找回；没配就如实说「找管理员」，不摆一个点了没用的入口。
   const [passwordReset, setPasswordReset] = useState(false)
   // 短信验证码登录：只有后台配了短信通道（并且签名 / 模板 / 密钥齐）才显示这个切换。
@@ -107,11 +90,8 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
   const [passwordPolicy, setPasswordPolicy] = useState('')
   const passwordRef = useRef<HTMLInputElement>(null)
   const isSignup = mode === 'signup'
-  // 注册全局关着也可以走邀请码；两扇门任一打开就显示注册入口
-  const canSignup = registrationEnabled || inviteRegistration
-  const inviteText = inviteCode.trim()
-  const inviteMessage = isSignup ? inviteHintOf(invite, checkingInvite) : ''
-  const inviteBad = Boolean(invite && !invite.valid)
+  // 只看后端开关：regression 情况下默认不显示注册入口（fail-closed）
+  const canSignup = registrationEnabled
 
   useEffect(() => {
     const controller = new AbortController()
@@ -120,7 +100,6 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
       .then((config) => {
         if (!active) return
         setRegistrationEnabled(config.registrationEnabled)
-        setInviteRegistration(Boolean(config.inviteRegistration))
         if (config.minPasswordLength > 0) setMinPasswordLength(config.minPasswordLength)
         if (config.passwordPolicy) setPasswordPolicy(config.passwordPolicy)
         setPasswordReset(Boolean(config.passwordReset))
@@ -135,30 +114,6 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
       controller.abort()
     }
   }, [])
-
-  // 码一填就核一次（防抖 450ms）：有效的直接说送多少积分，无效的当场说原因，
-  // 别等提交完再把人退回来重填。
-  useEffect(() => {
-    if (!isSignup || !inviteText) return
-    let active = true
-    const timer = window.setTimeout(() => {
-      setCheckingInvite(true)
-      checkInvite(inviteText)
-        .then((state) => {
-          if (active) setInvite(state)
-        })
-        .catch(() => {
-          if (active) setInvite(null)
-        })
-        .finally(() => {
-          if (active) setCheckingInvite(false)
-        })
-    }, 450)
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [isSignup, inviteText])
 
   // 重发冷却按服务端给的秒数走：按钮上是倒计时，不用用户自己数。
   useEffect(() => {
@@ -258,16 +213,13 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
       else if (password.length < minPasswordLength) nextErrors.password = `密码至少 ${minPasswordLength} 位`
       else if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) nextErrors.password = '密码要同时包含字母和数字'
       if (trimmedName.length > NAME_MAX_LENGTH) nextErrors.name = `昵称最多 ${NAME_MAX_LENGTH} 字`
-      // 注册关闭时邀请码就是唯一入口；填了但已失效也不要继续，避免提交完才被退回来
-      if (!registrationEnabled && !inviteText) nextErrors.code = '当前未开放自助注册，请填写邀请码'
-      else if (inviteText && inviteBad) nextErrors.code = '这枚邀请码当前不可用，请核对或联系管理员'
       if (!acceptedTerms) nextErrors.terms = '请先阅读并勾选同意服务条款与隐私说明'
     } else if (!password) {
       nextErrors.password = '请输入密码'
     }
 
     setInfo('')
-    if (nextErrors.email || nextErrors.password || nextErrors.name || nextErrors.terms || nextErrors.code) {
+    if (nextErrors.email || nextErrors.password || nextErrors.name || nextErrors.terms) {
       setErrors(nextErrors)
       return
     }
@@ -284,7 +236,6 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             name: trimmedName || undefined,
             acceptedTerms,
             termsVersion: site.termsVersion,
-            inviteCode: inviteText || undefined,
           })
           leaveAuthLink()
         } else {
@@ -294,7 +245,6 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             name: trimmedName || undefined,
             acceptedTerms,
             termsVersion: site.termsVersion,
-            inviteCode: inviteText || undefined,
           })
           created = true
           setInfo('账号已创建，正在建立会话…')
@@ -429,7 +379,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
       </section>
 
       <main className="vq-login-panel">
-        <div className="vq-login-form-wrap">
+        <TiltCard className="vq-login-form-wrap">
           {twoFactor ? (
             <TwoFactorStep
               email={twoFactor.email}
@@ -459,9 +409,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             <h2>{isSignup ? '创建账号' : '登录 VisionQA'}</h2>
             <p>
               {isSignup
-                ? registrationEnabled
-                  ? '注册完直接进入工作台。昵称只是显示名，可以稍后再补。'
-                  : '凭邀请码创建账号，开通后直接进入工作台；没有邀请码可以联系管理员。'
+                ? '注册完直接进入工作台。昵称只是显示名，可以稍后再补。'
                 : smsMode
                   ? '用开通时登记的手机号收验证码。会话由服务端校验，凭据不进浏览器存储。'
                   : internal
@@ -545,51 +493,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
                 </button>
               </div>
             ) : null}
-            {isSignup && (
-              <div className="vq-field">
-                <label className="vq-field-label" htmlFor="vq-invite">
-                  邀请码 <em className="vq-mono">{registrationEnabled ? 'invite · 可选' : 'invite · 内测必填'}</em>
-                </label>
-                <span className={`vq-input${errors.code ? ' is-invalid' : ''}`}>
-                  <Ticket size={15} />
-                  <input
-                    id="vq-invite"
-                    name="inviteCode"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="VQ-XXXX-XXXX"
-                    value={inviteCode}
-                    onChange={(event) => {
-                      const next = event.target.value
-                      setInviteCode(next)
-                      if (!next.trim()) {
-                        setInvite(null)
-                        setCheckingInvite(false)
-                      }
-                      if (errors.code) setErrors((previous) => ({ ...previous, code: undefined }))
-                    }}
-                    aria-invalid={Boolean(errors.code)}
-                    aria-describedby="vq-invite-hint"
-                    disabled={busy}
-                  />
-                </span>
-                {errors.code ? (
-                  <span className="vq-field-error" id="vq-invite-hint">
-                    {errors.code}
-                  </span>
-                ) : inviteMessage ? (
-                  <span className={`vq-field-hint${inviteBad ? ' is-bad' : invite ? ' is-ok' : ''}`} id="vq-invite-hint">
-                    {inviteMessage}
-                  </span>
-                ) : (
-                  <span className="vq-field-hint" id="vq-invite-hint">
-                    {registrationEnabled
-                      ? '有邀请码就填上，注册后额外赠送积分；没有也可以直接注册。'
-                      : '注册通道未公开开放；凭邀请码可以自助开号。'}
-                  </span>
-                )}
-              </div>
-            )}
+
             {smsMode ? (
               <>
                 <div className="vq-field">
@@ -859,7 +763,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
           </p>
             </>
           )}
-        </div>
+        </TiltCard>
       </main>
 
       {feedbackOpen ? <FeedbackModal onClose={() => setFeedbackOpen(false)} page="#/login" /> : null}

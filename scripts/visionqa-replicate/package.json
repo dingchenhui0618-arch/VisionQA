@@ -1,6 +1,6 @@
 {
   "name": "visionqa-replicate",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "VisionQA 复刻执行器 v1：领任务、本机出预览成片、交片（不含任何模型 key）",
   "type": "module",

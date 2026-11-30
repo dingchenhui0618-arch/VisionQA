@@ -25,7 +25,7 @@ Linux 上用发行版的包管理器。装完**新开一个终端**让 PATH 生�
 
 ## 二、解压与第一次运行
 
-1. 把 `visionqa-replicate-1.0.0.zip` 解压到任意目录（例如 `D:\visionqa-replicate`）。
+1. 把 `visionqa-replicate-1.0.1.zip` 解压到任意目录（例如 `D:\visionqa-replicate`）。
 2. **Windows 会拦一次**：双击或首次运行 `node cli.mjs` 时，SmartScreen 可能弹「Windows 已保护你的电脑」。
    点**「更多信息」→「仍要运行」**即可。这是没做代码签名的正常提示，不是文件损坏。
    （如果你更想避免这一步，也可以在 PowerShell 里先执行 `Unblock-File .\*` 解除「来自网络」标记。）
@@ -43,7 +43,7 @@ Linux 上用发行版的包管理器。装完**新开一个终端**让 PATH 生�
 在 VisionQA 里打开你的房间 → 右栏「接入我的智能体」→ 生成 8 位配对码，然后：
 
 ```bash
-node cli.mjs login --pair 7KQ2-LMZ9 --server https://visionqa.wavisionai.cn
+node cli.mjs login --pair 7KQ2-LMZ9 --server https://visionqa.cn
 ```
 
 成功后会打印房间名与成员名，并把令牌写到：
@@ -117,8 +117,8 @@ replicate-<jobId>/
 
 ```bash
 # Windows PowerShell
-Get-FileHash .\visionqa-replicate-1.0.0.zip -Algorithm SHA256
+Get-FileHash .\visionqa-replicate-1.0.1.zip -Algorithm SHA256
 
 # Linux / macOS
-shasum -a 256 visionqa-replicate-1.0.0.zip
+shasum -a 256 visionqa-replicate-1.0.1.zip
 ```

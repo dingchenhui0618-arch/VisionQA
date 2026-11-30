@@ -1882,6 +1882,20 @@ body:has(.drawer-backdrop) .vq-toast {
   align-items: center;
   justify-content: center;
   padding: 48px 32px;
+  /* r347：右侧表单是一张会跟手的卡片；透视放在父层，卡片本身只改 transform */
+  perspective: 1200px;
+}
+
+.vq-tilt-card {
+  transition: transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vq-tilt-card {
+    transition: none;
+    transform: none !important;
+  }
 }
 
 .vq-login-form-wrap {
