@@ -1879,3 +1879,8 @@ SHA256 `536d2cf3fb34d9780e808e8ee0acb870150d8201b52e9d22f5879dbe5b688578`。
 `renderer=preview-montage` / `engine=none`），正式片子是下一轮；三个只读工具在「平台里没有这条来源」时给的是**草稿**
 （detail 里标出来，不冒充逐镜拆解）；写工具仍是 `enabled:false`；新路径还没进限流表；执行器没在 Node 22.12 与
 Linux/macOS 实跑。完整记录见 [docs/r345-executor-2026-11-30.md](docs/r345-executor-2026-11-30.md)。
+
+发布：`20261130-1345-r345`（0.9.316 代码）→ `20261130-1352-r345b`（0.9.317，含版本号）；
+公网 `/api/version` **0.9.317**、入口 `index-EuFcCagC.js` 200、前一版 404、health ok templates 28、两个服务 active；
+**回滚点** `releases/20261130-054321-20261130-1352-r345b.tar.gz`（＝ 0.9.316 那一版），再往前 `…-r345.tar.gz`（r344d）。
+GitHub Release `replicate-exec-v1.0.0` 已发布（zip 与 SHA256 见上）。
