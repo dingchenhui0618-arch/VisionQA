@@ -366,55 +366,65 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
         </header>
 
         <div className="vq-login-brand-body">
-          <p className="vq-mono">Visual review · Evidence first</p>
+          {/* r346：文案对齐产品真实路径（找参考 → 复刻 → 评审 → 数据），不再只讲「截图评审」 */}
+          <p className="vq-mono">Find · Replicate · Review · Measure</p>
           <h1>
-            给每一张截图
+            从一条爆款，
             <br />
-            一个可复查的结论。
+            到一条你自己的片子。
           </h1>
           <p className="vq-login-lede">
-            VisionQA 对截图和产物做有证据的视觉评审：指出问题、标出区域、留下结论。这里是它的创作与检索工作台。
+            VisionQA 把「找参考 → 拆结构 → 出片 → 评审判据 → 上线看数据」串成一条链：检索公开爆款，
+            复刻成可改的脚本与分镜，在自己的素材上出片，再用每万播放成本回看效果。
           </p>
           <ul className="vq-login-facts">
             <li>
               <span className="vq-mono">01</span>
               <div>
-                <strong>检索爆款</strong>
-                <p>按平台与关键词检索，拆帧复刻成可复用的脚本结构。</p>
+                <strong>找参考</strong>
+                <p>按平台与关键词检索公开内容，看互动与结构；只存链接与结构，不下载原片。</p>
               </div>
             </li>
             <li>
               <span className="vq-mono">02</span>
               <div>
-                <strong>逐帧评审</strong>
-                <p>结论只有通过、待确认、问题三种，每条都指向具体区域。</p>
+                <strong>一键复刻</strong>
+                <p>一条爆款变成一份 spec：平台出参数与脚本，本机执行器按步骤出片，可改可重跑。</p>
               </div>
             </li>
             <li>
               <span className="vq-mono">03</span>
               <div>
-                <strong>沉淀复用</strong>
-                <p>评审过的产物回到模板库与工作流，被下一个节点引用。</p>
+                <strong>视觉评审</strong>
+                <p>结论只有通过、待确认、问题三种，每条都指向画面上的具体区域。</p>
+              </div>
+            </li>
+            <li>
+              <span className="vq-mono">04</span>
+              <div>
+                <strong>数据看板</strong>
+                <p>登记上线链接采公开指标；每万播放成本算得出来，采不到就写「未采集」。</p>
               </div>
             </li>
           </ul>
         </div>
 
-        <div className="vq-login-evidence" aria-label="评审记录示例">
+        <div className="vq-login-evidence" aria-label="复刻任务示例">
           <div className="vq-login-evidence-head">
-            <span className="vq-mono">VQ-0042 · FRAME 01</span>
-            <span className="vq-login-verdict">待确认</span>
+            <span className="vq-mono">RJ-0142 · 9:16</span>
+            <span className="vq-login-verdict">已完成</span>
           </div>
-          <p>主标题距商品底边 8px，低于规范要求的 16px。</p>
+          <p>15 秒预览成片已交片：mp4 · h264 · 首帧亮度 51。</p>
           <div className="vq-login-evidence-meta">
             <ScanSearch size={13} />
-            <span className="vq-mono">1080 × 1920 · 安全区锚点</span>
+            <span className="vq-mono">前 5 步完成 · 0 积分 · 清单 5 KB</span>
           </div>
         </div>
 
         <footer className="vq-login-brand-foot">
           <span className="vq-mono">{internal ? '账号与会话由服务端校验。' : '账号与会话均已安全校验。'}</span>
-          <span className="vq-mono">© 2026 VisionQA</span>
+          {/* 备案号：公开可读的 /api/app 下发，没填就退回版权行（r346） */}
+          <span className="vq-mono">{site.icp || '© 2026 VisionQA'}</span>
         </footer>
       </section>
 
