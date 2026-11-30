@@ -1,9 +1,10 @@
 // 登录页右侧的「跟手卡片」（r347）：鼠标在卡片上移动时，整块表单做很小的位移与倾角。
 //
-// 三条克制（用户明确要求「不要那么大振幅、也不要变形」）：
+// 三条克制（用户明确要求「不要那么大振幅、也不要变形」）——
+// 注意：**不要**在聚焦时暂停。输入框是 autofocus，一聚焦就暂停等于整页永远不跟手（r347 实测踩到）。
 //   1) 只用 rotateX/rotateY（≤2.6°）与 translate（≤6px）——**不做缩放、不做错切**，
 //      所以文字和输入框不会跟着变形；
-//   2) 表单一获得焦点就停（打字时页面不许晃），指针离开再恢复；
+//   2) 只有鼠标真的在卡片上移动时才变（指针离开归零）——所以打字时（鼠标不动）它不会晃；
 //   3) 系统开了「减少动态效果」就完全不跟手。
 //
 // 为什么不用 three.js / WebGL（用户给的 ChromaCard 是 shader 卡）：一个登录页为这点效果
@@ -19,7 +20,6 @@ const MAX_SHIFT = 6
 
 export function TiltCard({ children, className = '' }: { children: ReactNode; className?: string }) {
   const [transform, setTransform] = useState<CSSProperties>({})
-  const paused = useRef(false)
   const reduced = useRef(false)
 
   useEffect(() => {
@@ -36,7 +36,7 @@ export function TiltCard({ children, className = '' }: { children: ReactNode; cl
   const reset = () => setTransform({})
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (paused.current || reduced.current) return
+    if (reduced.current) return
     const rect = event.currentTarget.getBoundingClientRect()
     if (!rect.width || !rect.height) return
     // -1 .. 1：以卡片中心为原点
@@ -57,13 +57,6 @@ export function TiltCard({ children, className = '' }: { children: ReactNode; cl
       style={transform}
       onPointerMove={onPointerMove}
       onPointerLeave={reset}
-      onFocus={() => {
-        paused.current = true
-        reset()
-      }}
-      onBlur={() => {
-        paused.current = false
-      }}
     >
       {children}
     </div>
