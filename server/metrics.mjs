@@ -654,8 +654,11 @@ export function buildOverview({ links = [], snapshots = [], projects = [], facts
       })
     }
     const collected = linkRows.filter((link) => link.collected)
-    const playsComplete = linkRows.length > 0 && collected.length === linkRows.length && linkRows.every((link) => typeof link.plays === 'number')
-    const plays = playsComplete ? linkRows.reduce((sum, link) => sum + link.plays, 0) : null
+    // 播放量按「已采到的部分」求和：小红书接口不返回播放量，一条小红书链接不该把整行/整页的数字拖成「—」。
+    // 有部分链接没有播放量时标 playsPartial，界面据此写「只算已采集的部分」——求和不是估算，装作完整才是。
+    const playValues = linkRows.map((link) => link.plays).filter((value) => typeof value === 'number' && Number.isFinite(value))
+    const plays = playValues.length ? playValues.reduce((sum, value) => sum + value, 0) : null
+    const playsPartial = plays !== null && playValues.length < linkRows.length
     const fact = (facts && facts[projectId]) || {}
     const costCredits = numberOrNull(fact.costCredits)
     const durationMs = numberOrNull(fact.durationMs)
@@ -676,6 +679,7 @@ export function buildOverview({ links = [], snapshots = [], projects = [], facts
       reviewScore,
       reviewScoreSource: reviewScore === null ? '' : 'judge.publishRisk',
       plays,
+      playsPartial,
       costPerTenThousandViews: costPerTenThousandViews(costCredits, plays),
       links: linkRows,
       totalLinks: linkRows.length,
@@ -687,9 +691,11 @@ export function buildOverview({ links = [], snapshots = [], projects = [], facts
   }
   rows.sort((a, b) => String(b.latestAt).localeCompare(String(a.latestAt)) || String(a.title).localeCompare(String(b.title)))
   const allCosts = rows.map((row) => row.costCredits)
-  const allPlays = rows.map((row) => row.plays)
+  const allPlays = rows.map((row) => row.plays).filter((value) => typeof value === 'number' && Number.isFinite(value))
   const costCredits = rows.length === 0 ? 0 : allCosts.every((value) => typeof value === 'number') ? allCosts.reduce((sum, value) => sum + value, 0) : null
-  const plays = rows.length === 0 ? null : allPlays.every((value) => typeof value === 'number') ? allPlays.reduce((sum, value) => sum + value, 0) : null
+  // 合计同样只加「有播放量」的那些行；一条都没有就是 null（显示 —），部分就标 partial。
+  const plays = allPlays.length ? allPlays.reduce((sum, value) => sum + value, 0) : null
+  const playsPartial = plays !== null && allPlays.length < rows.length
   return {
     projects: rows,
     pending,
@@ -697,6 +703,7 @@ export function buildOverview({ links = [], snapshots = [], projects = [], facts
       projects: rows.length,
       costCredits,
       plays,
+      playsPartial,
       costPerTenThousandViews: costPerTenThousandViews(costCredits, plays),
       totalLinks: rows.reduce((sum, row) => sum + row.totalLinks, 0),
       collectedLinks: rows.reduce((sum, row) => sum + row.collectedLinks, 0),

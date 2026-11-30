@@ -118,6 +118,8 @@ export type OverviewProject = {
   reviewScore: MetricValue
   reviewScoreSource: '' | 'judge.publishRisk'
   plays: MetricValue
+  /** 这一行的播放量只算了「有播放量」的链接（小红书不返回播放量） */
+  playsPartial?: boolean
   costPerTenThousandViews: MetricValue
   links: OverviewLink[]
   totalLinks: number
@@ -143,6 +145,8 @@ export type MetricsTotals = {
   projects: number
   costCredits: MetricValue
   plays: MetricValue
+  /** 合计只含「有播放量」的平台（小红书不返回播放量） */
+  playsPartial?: boolean
   costPerTenThousandViews: MetricValue
   totalLinks: number
   collectedLinks: number

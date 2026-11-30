@@ -135,8 +135,15 @@
 }
 
 /* ---------- 作品表 ---------- */
+.vq-metrics-section {
+  /* 网格/弹性布局里的子项默认 min-width:auto，会被表格的 min-width 撑开，连累整页横滚 */
+  min-width: 0;
+}
+
 .vq-metrics-table-wrap {
   overflow-x: auto;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface-raised);

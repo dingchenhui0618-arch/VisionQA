@@ -232,7 +232,7 @@ export function MetricsPage({ onToast, onOpenProject }: {
 
   const say = useCallback((text: string) => {
     setNotice(text)
-    if (onToast) onToast(text)
+    // 页面内已经有 notice 条，就不要再弹一次一样的 toast（r344 复核：同一句出现两遍，浮层还压住卡片）
     if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
     noticeTimer.current = window.setTimeout(() => setNotice(''), 6000)
   }, [onToast])
@@ -402,11 +402,11 @@ export function MetricsPage({ onToast, onOpenProject }: {
         <MetricCard
           label="总播放"
           value={formatCount(totals?.plays ?? null)}
-          note={totalsNote + (totals && totals.missing && totals.totalLinks ? ' · 还有链接未采集，不出合计' : '')}
+          note={totalsNote + (totals?.playsPartial ? ' · 小红书不返回播放量，合计只算已采到的部分' : '')}
         />
         <MetricCard
           label="总成本"
-          value={formatCredits(totals?.costCredits ?? null)}
+          value={formatCredits(projects.length ? totals?.costCredits ?? null : null)}
           note="积分 · 评审 + 工作流运行；读不到就写 —"
         />
         <MetricCard
@@ -668,7 +668,13 @@ function ProjectRows({
         <td className="is-num">{formatCredits(row.costCredits)}</td>
         <td className="is-num">{formatDuration(row.durationMs)}</td>
         <td>{publishRiskText(row.reviewScore)}</td>
-        <td className="is-num vq-metric-plays">{formatCount(row.plays)}</td>
+        <td
+          className="is-num vq-metric-plays"
+          title={row.playsPartial ? '只算有播放量的平台：小红书接口不返回播放量' : undefined}
+        >
+          {row.playsPartial && row.plays !== null ? '≈ ' : ''}
+          {formatCount(row.plays)}
+        </td>
         <td className="is-num">{formatCredits(row.costPerTenThousandViews)}</td>
         <td>
           <span className={'vq-metric-collect' + (row.missing ? ' is-missing' : '')}>
