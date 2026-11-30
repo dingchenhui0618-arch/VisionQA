@@ -287,7 +287,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       {
         heading: '三步跑起来',
         steps: [
-          { title: '① 配对', text: '在房间的「接入智能体」里复制 8 位配对码，然后在执行器目录里运行：node cli.mjs login --pair <配对码> --server https://visionqa.wavisionai.cn' },
+          { title: '① 配对', text: '在房间的「接入智能体」里复制 8 位配对码，然后在执行器目录里运行：node cli.mjs login --pair <配对码> --server https://visionqa.cn' },
           { title: '② 领任务', text: 'node cli.mjs daemon —— 它会一直等：平台上一开任务（或一键复刻），它立刻领走并按 spec 执行。' },
           { title: '③ 看成片', text: '交片通过校验后，任务在平台上变成「已完成」；成片与 manifest 就在执行器的工作目录里。' },
         ],

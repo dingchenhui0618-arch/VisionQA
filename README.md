@@ -1884,3 +1884,27 @@ Linux/macOS 实跑。完整记录见 [docs/r345-executor-2026-11-30.md](docs/r34
 公网 `/api/version` **0.9.317**、入口 `index-EuFcCagC.js` 200、前一版 404、health ok templates 28、两个服务 active；
 **回滚点** `releases/20261130-054321-20261130-1352-r345b.tar.gz`（＝ 0.9.316 那一版），再往前 `…-r345.tar.gz`（r344d）。
 GitHub Release `replicate-exec-v1.0.0` 已发布（zip 与 SHA256 见上）。
+## 三百九十一、visionqa.cn 正式上线：域名、证书、自助注册（r346 / v0.9.318）
+
+2026-11-30。`visionqa.cn` 备案下来之后，正式域名和测试域名分开：
+
+| | 域名 | 用途 |
+| --- | --- | --- |
+| 正式 | **`https://visionqa.cn`**（`www` 301 到主域） | 对外开放；自助注册已打开 |
+| 测试 | `https://visionqa.wavisionai.cn` | 继续当线上测试环境 |
+
+这一轮做的事：
+
+1. **DNS**：阿里云云解析给 `visionqa.cn` 与 `www` 各加一条 A 记录 → `139.196.123.28`（10 分钟 TTL）。
+2. **证书**：certbot webroot 一次签下 `visionqa.cn` + `www.visionqa.cn` 两个名字；
+   `/etc/nginx/conf.d/visionqa.cn.conf`（80 只留 ACME + 跳转、443 跑应用）、
+   `www.visionqa.cn.conf`（80/443 都 301 到主域，模板 `deploy/production/nginx-www.conf` 已入库）。
+3. **自助注册**：`VQ_REGISTRATION=1`（正式环境开放注册；测试域名共用同一份数据，用户上一轮确认「暂不分开」）。
+4. 公网实测：`https://visionqa.cn/api/version` 200、`http→https` 301、`www→主域` 301、注册接口回参数校验（不再是「注册已关闭」）。
+
+门禁与发版：`npm test` 2352 / 2352、`tsc -b` 0、`oxlint` 0 error；版本 0.9.318，发布入口与回滚点见下。
+
+**未完成（等备案号）**：`visionqa.cn` 的网站备案号没有填。阿里云备案控制台里这个账号只有三个已备案网站
+（`dionysusding.cn` / `wavisionai.cn` / `redspeed.cn`，主体 `浙ICP备2026055474号`），**没有 visionqa.cn**；
+所以页脚现在还是空的（代码里 `/api/app` 的 `site.icp` 就是给这一行用的，填 `VQ_ICP` 或后台「站点公示」即可生效）。
+在拿到正确备案号之前，正式域名属于「技术上可访问、合规展示未补齐」的状态。
