@@ -1827,8 +1827,8 @@ health ok templates 27、新入口 `index-BD3YHyzN.js` 200、上一版入口 `in
 写工具（`media.*` / `review.run`）在注册表里仍是 `enabled:false`，v1 只跑三个只读工具；
 没验真实 64 MB 交片上传、真正的 25 秒长轮询与多进程抢同一条任务、非 Windows 的静态 ffmpeg。
 完整记录见 [docs/r344-replicate-spec-2026-11-30.md](docs/r344-replicate-spec-2026-11-30.md)。
-发布：标签 `20261130-1225-r344`（地基首发）/ `-r344b`（0.9.316）/ `-r344c`（看板聚合与窄屏修复），公网 **0.9.316**、
-入口 `index-CxigKMch.js` 200、前一版 404；回滚点 `releases/20261130-043127-20261130-1235-r344c.tar.gz`（＝ r344b），
+发布：标签 `20261130-1225-r344`（地基首发）/ `-r344b`（0.9.316）/ `-r344c`（看板聚合）/ `-r344d`（390 窄屏），公网 **0.9.316**、
+入口 `index-mcM8BV6U.js` 200、前一版 404；回滚点 `releases/20261130-044620-20261130-1245-r344d.tar.gz`（＝ r344c），
 再往前是 `…-r344b.tar.gz`（0.9.315）与 `…-r344.tar.gz`（r343）。反代这轮也动了：新 `^~ /api/agent/jobs/` 段把交片体积
 从 64m 放宽到 96m（`nginx -t` 通过后 reload，旧文件留 `.bak-r344`）。CI 三次：`1c2bdc6` **红**（CI 的 `npm ci` 不跑
 postinstall，ffmpeg-static 是空壳）→ `573a6dc` 退 PATH 修复后绿 → `036fe4d` 绿。
