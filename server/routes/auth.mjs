@@ -153,6 +153,114 @@ function sameOrigin(req) {
   }
 }
 
+// 手机号自助注册：与邮箱注册并列的一条路，校验顺序按契约走——
+// 注册开关 → 手机号格式 → 密码策略 → 条款 → 短信验证码 → 号码是否已注册。
+// 两条路最后都回同一个 { user } 并下发同一种会话 cookie，前端不用分叉。
+//
+// 为什么合成一个邮箱：users.email 是 NOT NULL UNIQUE，历史上是邮箱登录的骨架；
+// 手机号账号没有真邮箱，就用 <手机号>@sms.visionqa.cn 占住这一列（不会被当成可收信地址，
+// 登录仍按 login_name=手机号走 findUserByLogin），这样不用改表、不用迁数据。
+// 条款检查放在验证码之前：勾选与版本是本地就能判的，先挡掉再消耗一次性码。
+async function registerWithPhone({ req, res, body, ip }) {
+  if (!config.auth.registrationEnabled) {
+    sendJson(res, 403, { error: '当前未开放自助注册，请联系管理员开通账号', code: 'REGISTRATION_CLOSED' })
+    return true
+  }
+
+  const phone = normalizePhone(body.phone)
+  if (!isValidPhone(phone)) {
+    fail(res, 400, '手机号格式不正确，请输入 11 位国内手机号', 'phone')
+    return true
+  }
+
+  const password = String(body.password || '')
+  const passwordError = checkPassword(password)
+  if (passwordError) {
+    fail(res, 400, passwordError, 'password')
+    return true
+  }
+
+  // 条款留痕：必须真的勾了，且同意的就是当前这一版；版本对不上说明页面是旧的，让用户刷新重看。
+  const acceptedTerms = body.acceptedTerms === true
+  const termsVersion = String(body.termsVersion || '').trim()
+  if (!acceptedTerms) {
+    fail(res, 400, '请先阅读并勾选同意服务条款与隐私说明', 'terms')
+    return true
+  }
+  if (termsVersion !== config.site.termsVersion) {
+    fail(res, 400, '服务条款已更新，请刷新页面后重新阅读并确认', 'terms')
+    return true
+  }
+
+  const code = String(body.smsCode || '').replace(/\s+/g, '')
+  if (!/^[0-9]{4,8}$/.test(code)) {
+    sendJson(res, 400, { error: '请输入短信里的数字验证码', field: 'code', code: 'SMS_CODE' })
+    return true
+  }
+
+  // 与验证码登录同一套防爆破：同一来源 + 同一手机号错满若干次就冷却 10 分钟。
+  const limitKey = clientIp(req) + '|sms-register|' + phone
+  if (tooManyAttempts(limitKey)) {
+    fail(res, 429, '验证码错误次数过多，请 10 分钟后再试', 'form')
+    return true
+  }
+  const verified = verifySmsCode(phone, code)
+  if (!verified.ok) {
+    recordFailure(limitKey)
+    const message =
+      verified.reason === 'expired'
+        ? '验证码已过期，请重新发送'
+        : verified.reason === 'too-many'
+          ? '这个验证码试错次数太多，请重新发送'
+          : verified.reason === 'used'
+            ? '这个验证码已经用过了，请重新发送'
+            : verified.reason === 'unknown'
+              ? '没有待验证的验证码，请先点「发送验证码」'
+              : '验证码不正确' + (verified.remaining ? '，还可以试 ' + verified.remaining + ' 次' : '')
+    sendJson(res, 400, { error: message, field: 'code', code: 'SMS_CODE' })
+    return true
+  }
+  clearFailures(limitKey)
+
+  // 验证码先消费（一次性），再判号码是否已注册：顺序按契约，重复提交同一枚码会先在这一步被拒。
+  if (findUserByLoginName(phone)) {
+    sendJson(res, 409, { error: '这个手机号已经注册，直接登录', field: 'phone', code: 'PHONE_TAKEN' })
+    return true
+  }
+
+  const email = phone + '@sms.visionqa.cn'
+  const nickname = String(body.name || '').trim().slice(0, MAX_NAME)
+  const name = nickname || '用户' + phone.slice(-4)
+  let user = null
+  try {
+    user = createUser({
+      email,
+      password,
+      name,
+      loginName: phone,
+      terms: { version: termsVersion, at: new Date().toISOString() },
+    })
+  } catch (error) {
+    // 并发两次提交同一号码：两次都过了上面那道查重时，主键/唯一索引会挡下第二次。
+    // 对用户来说仍然是一句「已经注册」，不留 500，也不会多建一个号。
+    if (/UNIQUE constraint failed/.test(String(error && error.message))) {
+      sendJson(res, 409, { error: '这个手机号已经注册，直接登录', field: 'phone', code: 'PHONE_TAKEN' })
+      return true
+    }
+    throw error
+  }
+
+  const { token } = createSession(user, {
+    userAgent: req.headers['user-agent'] || '',
+    ip,
+    remember: false,
+  })
+  setCookie(res, sessionCookie(token, config.auth.sessionDays * 24 * 3600))
+  logEvent('register-phone', { phone: maskPhone(phone) })
+  sendJson(res, 201, { user: publicUser(user) })
+  return true
+}
+
 export function createAuthRouter() {
   return {
     prefix: '/api/auth',
@@ -160,8 +268,11 @@ export function createAuthRouter() {
       if (pathname === '/api/auth/config') {
         // 只下发界面需要的开关。任何口令都不出现在未鉴权的响应里——
         // 之前的演示账号把邮箱和口令直接发给每个访客，等于公开后门。
+        const sms = await smsLoginConfig()
         sendJson(res, 200, {
           registrationEnabled: config.auth.registrationEnabled,
+          // 手机号自助注册 = 注册开着 + 短信通道可用；前端据此决定注册页给不给手机号这一路。
+          phoneRegistration: config.auth.registrationEnabled && sms.login,
           // 邀请制始终可用：注册全局关闭时，持有效邀请码的人仍能自助开号。
           // 登录页据此在「注册」入口上显示「有邀请码」这一条路径。
           inviteRegistration: true,
@@ -172,7 +283,7 @@ export function createAuthRouter() {
           passwordReset: await mailConfigured(),
           // 短信验证码登录：只有后台配了短信通道才在登录页出现这个入口，
           // 码长 / 有效期 / 重发冷却一并下发，页面不用写死数字。
-          sms: await smsLoginConfig(),
+          sms,
         })
         return true
       }
@@ -207,12 +318,31 @@ export function createAuthRouter() {
         return true
       }
 
-      // 短信验证码登录 · 第一步：发码。
-      // 不把「这个号码有没有账号」变成探针：不存在的号码也回同一句话，只是不发码。
+      // 短信验证码 · 第一步：发码。purpose=login 是登录（缺省，保持原行为），purpose=register 是注册。
+      // 登录码继续不把「号码有没有账号」变成探针：不存在的号码也回同一句话，只是不发码；
+      // 注册码反过来：注册关了就 403、号码已注册就 409——注册本身必须知道这个号码能不能用。
       if (pathname === '/api/auth/sms/send' && req.method === 'POST') {
         const body = await readBody(req)
+        const rawPurpose = body.purpose === undefined || body.purpose === '' ? 'login' : String(body.purpose)
+        if (rawPurpose !== 'login' && rawPurpose !== 'register') {
+          return (fail(res, 400, 'purpose 只能是 login 或 register', 'purpose'), true)
+        }
+        const purpose = rawPurpose
+        if (purpose === 'register' && !config.auth.registrationEnabled) {
+          sendJson(res, 403, { error: '当前未开放自助注册，请联系管理员开通账号', code: 'REGISTRATION_CLOSED' })
+          return true
+        }
         const phone = normalizePhone(body.phone)
         if (!isValidPhone(phone)) return (fail(res, 400, '手机号格式不正确，请输入 11 位国内手机号', 'phone'), true)
+
+        const row = findUserByLoginName(phone)
+        if (purpose === 'register') {
+          if (row) {
+            sendJson(res, 409, { error: '这个手机号已经注册，直接登录', field: 'phone', code: 'PHONE_TAKEN' })
+            return true
+          }
+        }
+
         const channel = await smsForSending()
         if (!channel) return (fail(res, 503, '短信登录还没开通，请用口令登录，或让管理员在后台配短信通道', 'form'), true)
         const ip = clientIp(req)
@@ -223,20 +353,26 @@ export function createAuthRouter() {
           return (fail(res, 429, why + Math.max(1, Math.ceil(gate.retryAfterSec / 60)) + ' 分钟后再试', 'form'), true)
         }
         recordSmsSend(phone, ip)
-        const row = findUserByLoginName(phone)
         const ttlMinutes = channel.sms.ttlMinutes || 5
         let expiresAt = ''
-        if (row && row.is_active) {
-          const issued = issueSmsCode(phone, { userId: row.id, ip, ttlMinutes, codeLength: channel.sms.codeLength })
+        // 登录码只发给已有账号；注册码发给还没有账号的号码（userId 留空，建号时只认手机号）。
+        const shouldSend = purpose === 'register' || Boolean(row && row.is_active)
+        if (shouldSend) {
+          const issued = issueSmsCode(phone, {
+            userId: purpose === 'register' ? '' : row.id,
+            ip,
+            ttlMinutes,
+            codeLength: channel.sms.codeLength,
+          })
           expiresAt = issued.expiresAt
           const sent = await sendSmsCode(channel, { phone, code: issued.code, timeoutMs: 10000 })
           if (!sent.ok) {
-            logEvent('sms-failed', { phone: maskPhone(phone), error: sent.error })
+            logEvent('sms-failed', { phone: maskPhone(phone), error: sent.error, purpose })
             // 后台要能看到「最近为什么发不出去」：失败也留一条，带服务商的错误码
             await recordSmsUsage({ phone, ok: false, error: sent.error, errorCode: sent.errorCode || '', ms: sent.ms, provider: channel.sms.provider, source: 'login' })
             return (fail(res, 502, '验证码没发出去：' + sent.error, 'form'), true)
           }
-          logEvent('sms-sent', { phone: maskPhone(phone), ms: sent.ms, provider: channel.sms.provider })
+          logEvent('sms-sent', { phone: maskPhone(phone), ms: sent.ms, provider: channel.sms.provider, purpose })
           await recordSmsUsage({ phone, ok: true, ms: sent.ms, provider: channel.sms.provider, requestId: sent.requestId || '', source: 'login' })
         } else {
           logEvent('sms-skipped', { phone: maskPhone(phone), reason: 'no-account' })
@@ -247,7 +383,10 @@ export function createAuthRouter() {
           expiresAt: expiresAt || null,
           ttlMinutes,
           cooldownSec: smsCooldownSec(),
-          message: '如果这个手机号有账号，验证码已经发出，' + ttlMinutes + ' 分钟内有效。',
+          purpose,
+          message: purpose === 'register'
+            ? '验证码已经发到 ' + maskPhone(phone) + '，' + ttlMinutes + ' 分钟内有效。'
+            : '如果这个手机号有账号，验证码已经发出，' + ttlMinutes + ' 分钟内有效。',
         })
         return true
       }
@@ -305,6 +444,11 @@ export function createAuthRouter() {
       if (pathname === '/api/auth/register' && req.method === 'POST') {
         const body = await readBody(req)
         const ip = clientIp(req)
+        const rawEmail = String(body.email || '').trim()
+        const rawPhone = String(body.phone || '').trim()
+        // 邮箱与手机号二选一：带邮箱就走原来的邮箱注册（老客户端可能顺手带 phone，不因此改变行为）；
+        // 只有「没邮箱、有手机号」才走手机号注册。两条路最后都回同一个 { user } + 会话 cookie。
+        if (!rawEmail && rawPhone) return registerWithPhone({ req, res, body, ip })
         const rawInvite = String(body.inviteCode || '').trim()
         const inviteCode = normalizeInviteCode(rawInvite)
         const attemptKey = 'register-invite|' + ip

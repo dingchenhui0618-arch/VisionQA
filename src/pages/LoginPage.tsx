@@ -317,7 +317,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
 
         <div className="vq-login-brand-body">
           {/* r346：文案对齐产品真实路径（找参考 → 复刻 → 评审 → 数据），不再只讲「截图评审」 */}
-          <p className="vq-mono">Find · Replicate · Review · Measure</p>
+          <p className="vq-login-label">Find · Replicate · Review · Measure</p>
           <h1>
             从一条爆款，
             <br />
@@ -329,28 +329,28 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
           </p>
           <ul className="vq-login-facts">
             <li>
-              <span className="vq-mono">01</span>
+              <span className="vq-login-label">01</span>
               <div>
                 <strong>找参考</strong>
                 <p>按平台与关键词检索公开内容，看互动与结构；只存链接与结构，不下载原片。</p>
               </div>
             </li>
             <li>
-              <span className="vq-mono">02</span>
+              <span className="vq-login-label">02</span>
               <div>
                 <strong>一键复刻</strong>
                 <p>一条爆款变成一份 spec：平台出参数与脚本，本机执行器按步骤出片，可改可重跑。</p>
               </div>
             </li>
             <li>
-              <span className="vq-mono">03</span>
+              <span className="vq-login-label">03</span>
               <div>
                 <strong>视觉评审</strong>
                 <p>结论只有通过、待确认、问题三种，每条都指向画面上的具体区域。</p>
               </div>
             </li>
             <li>
-              <span className="vq-mono">04</span>
+              <span className="vq-login-label">04</span>
               <div>
                 <strong>数据看板</strong>
                 <p>登记上线链接采公开指标；每万播放成本算得出来，采不到就写「未采集」。</p>
@@ -361,20 +361,19 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
 
         <div className="vq-login-evidence" aria-label="复刻任务示例">
           <div className="vq-login-evidence-head">
-            <span className="vq-mono">RJ-0142 · 9:16</span>
+            <span className="vq-login-label">RJ-0142 · 9:16</span>
             <span className="vq-login-verdict">已完成</span>
           </div>
           <p>15 秒预览成片已交片：mp4 · h264 · 首帧亮度 51。</p>
           <div className="vq-login-evidence-meta">
             <ScanSearch size={13} />
-            <span className="vq-mono">前 5 步完成 · 0 积分 · 清单 5 KB</span>
+            <span className="vq-login-label">前 5 步完成 · 0 积分 · 清单 5 KB</span>
           </div>
         </div>
 
         <footer className="vq-login-brand-foot">
-          <span className="vq-mono">{internal ? '账号与会话由服务端校验。' : '账号与会话均已安全校验。'}</span>
           {/* 备案号：公开可读的 /api/app 下发，没填就退回版权行（r346） */}
-          <span className="vq-mono">{site.icp || '© 2026 VisionQA'}</span>
+          <span className="vq-login-label">{site.icp || '© 2026 VisionQA'}</span>
         </footer>
       </section>
 
@@ -405,7 +404,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
           ) : (
             <>
           <div className="vq-login-form-head">
-            <span className="vq-mono">{isSignup ? 'Create account' : 'Sign in'}</span>
+            <span className="vq-login-label">{isSignup ? 'Create account' : 'Sign in'}</span>
             <h2>{isSignup ? '创建账号' : '登录 VisionQA'}</h2>
             <p>
               {isSignup
@@ -498,7 +497,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
               <>
                 <div className="vq-field">
                   <label className="vq-field-label" htmlFor="vq-phone">
-                    手机号 <em className="vq-mono">phone</em>
+                    手机号 <em className="vq-login-label">phone</em>
                   </label>
                   <span className={`vq-input${errors.phone ? ' is-invalid' : ''}`}>
                     <Smartphone size={15} />
@@ -531,7 +530,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
                 </div>
                 <div className="vq-field">
                   <label className="vq-field-label" htmlFor="vq-sms-code">
-                    验证码 <em className="vq-mono">sms code</em>
+                    验证码 <em className="vq-login-label">sms code</em>
                   </label>
                   <span className={`vq-input${errors.code ? ' is-invalid' : ''}`}>
                     <Lock size={15} />
@@ -572,7 +571,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             ) : (
               <div className="vq-field">
                 <label className="vq-field-label" htmlFor="vq-email">
-                  {isSignup ? '邮箱' : '手机号或邮箱'} <em className="vq-mono">{isSignup ? 'email' : 'phone / email'}</em>
+                  {isSignup ? '邮箱' : '手机号或邮箱'} <em className="vq-login-label">{isSignup ? 'email' : 'phone / email'}</em>
                 </label>
                 <span className={`vq-input${errors.email ? ' is-invalid' : ''}`}>
                   <Mail size={15} />
@@ -601,7 +600,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             {isSignup && (
               <div className="vq-field">
                 <label className="vq-field-label" htmlFor="vq-name">
-                  昵称 <em className="vq-mono">name · 可选</em>
+                  昵称 <em className="vq-login-label">name · 可选</em>
                 </label>
                 <span className={`vq-input${errors.name ? ' is-invalid' : ''}`}>
                   <User size={15} />
@@ -630,7 +629,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             {smsMode ? null : (
             <div className="vq-field">
               <label className="vq-field-label" htmlFor="vq-password">
-                密码 <em className="vq-mono">password</em>
+                密码 <em className="vq-login-label">password</em>
               </label>
               <span className={`vq-input${errors.password ? ' is-invalid' : ''}`}>
                 <Lock size={15} />
@@ -751,15 +750,9 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             <a className="vq-link" href="#/help">帮助</a>
             <a className="vq-link" href="#/legal/terms">服务条款</a>
             <a className="vq-link" href="#/legal/privacy">隐私说明</a>
-            <a className="vq-link" href="#/sources">素材来源</a>
             <button type="button" className="vq-link" onClick={() => setFeedbackOpen(true)}>
               反馈问题
             </button>
-          </p>
-
-          <p className="vq-login-foot">
-            <Lock size={12} />
-            <span>{internal ? '会话保存在服务端下发的 HttpOnly cookie 里；浏览器只缓存用户名与邮箱，用于首屏渲染。' : '登录状态会安全保存；浏览器只记住用户名与邮箱，用来加快下次打开。'}</span>
           </p>
             </>
           )}
@@ -789,7 +782,7 @@ function TwoFactorStep({
   return (
     <>
       <div className="vq-login-form-head">
-        <span className="vq-mono">Two-factor</span>
+        <span className="vq-login-label">Two-factor</span>
         <h2>两步验证</h2>
         <p>
           {email ? email + ' 已开启两步验证。' : '这个账号已开启两步验证。'}
@@ -814,7 +807,7 @@ function TwoFactorStep({
       >
         <div className="vq-field">
           <label className="vq-field-label" htmlFor="vq-totp">
-            验证码 <em className="vq-mono">code</em>
+            验证码 <em className="vq-login-label">code</em>
           </label>
           <span className="vq-input">
             <ShieldCheck size={15} />
@@ -901,7 +894,7 @@ function ForgotStep({
   return (
     <>
       <div className="vq-login-form-head">
-        <span className="vq-mono">Reset password</span>
+        <span className="vq-login-label">Reset password</span>
         <h2>找回口令</h2>
         <p>填绑定的邮箱，我们会发一封带一次性链接的邮件，链接 30 分钟内有效。手机号账号没有绑定邮箱，收不到这封信，请让管理员在后台「重置口令」。</p>
       </div>
@@ -922,7 +915,7 @@ function ForgotStep({
       <form className="vq-login-form" onSubmit={submit} noValidate>
         <div className="vq-field">
           <label className="vq-field-label" htmlFor="vq-forgot-email">
-            邮箱 <em className="vq-mono">email</em>
+            邮箱 <em className="vq-login-label">email</em>
           </label>
           <span className={'vq-input' + (error ? ' is-invalid' : '')}>
             <Mail size={15} />

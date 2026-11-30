@@ -953,9 +953,9 @@ function Workbench({
           {sidebarOpen && (
             <div className="vq-workspace">
               <UserAvatar user={session.user} size={28} className="vq-workspace-avatar" />
+              {/* r348：只留工作区名。下面那行「已登录 / 服务端会话」是给开发者看的，用户看了没有信息量。 */}
               <span className="vq-workspace-meta">
                 <strong>{session.user.workspace}</strong>
-                <span>{session.user.kind === 'guest' ? '访客会话' : internal ? '服务端会话' : '已登录'}</span>
               </span>
             </div>
           )}
@@ -1143,7 +1143,6 @@ function Workbench({
                   <div className="vq-menu vq-sidebar-account-menu" role="menu">
                     <div className="vq-sidebar-account-menu-meta">
                       <span className="vq-mono">{sessionKindLabel(session.user)}</span>
-                      <span className="vq-mono">{internal ? '服务端会话' : '已登录'}</span>
                     </div>
                     {/* 余额也从这里能点开（r313）：右上角是第一入口，左下角这一处不藏起来 */}
                     <div className="vq-sidebar-account-credits">
@@ -1220,9 +1219,9 @@ function Workbench({
               }}
               title="版本信息"
             >
+              {/* r348：只显示版本号本身；「版本 / 更新」两个词是重复的噪音 */}
               <span className="vq-version-dot" aria-hidden="true" />
-              <span className="vq-version-label">版本</span>
-              <span className="vq-version-action">更新</span>
+              <span className="vq-version-label">v{APP_VERSION}</span>
             </button>
           </div>
         </div>

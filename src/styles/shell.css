@@ -1696,11 +1696,27 @@ body:has(.drawer-backdrop) .vq-toast {
 
 /* ---------- 登录页 ---------- */
 
+/* 登录页（r348）：整页收进一层面框——首页是产品的第一屏，给它一个边界，别像网页在裸奔。 */
 .vq-login {
   display: grid;
   grid-template-columns: minmax(420px, 1.05fr) minmax(420px, 0.95fr);
-  min-height: 100vh;
-  background: var(--canvas);
+  min-height: calc(100vh - 20px);
+  margin: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04);
+}
+
+/* 登录页里的说明文字统一走 UI 字体（不再混等宽体）：字号与字重分层，跟站内其它页一致。 */
+.vq-login-label {
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: inherit;
 }
 
 .vq-login-brand {
@@ -1754,7 +1770,7 @@ body:has(.drawer-backdrop) .vq-toast {
   background: rgba(255, 255, 255, 0.22);
 }
 
-.vq-login-brand .vq-mono {
+.vq-login-brand .vq-login-label {
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -1798,7 +1814,7 @@ body:has(.drawer-backdrop) .vq-toast {
 }
 
 /* 对比度：0.38 的白在 #111 上只有 3.57:1，提亮到 0.55（约 5.5:1） */
-.vq-login-facts .vq-mono {
+.vq-login-facts .vq-login-label {
   color: rgba(255, 255, 255, 0.55);
   font-size: 14px;
 }
@@ -1838,7 +1854,8 @@ body:has(.drawer-backdrop) .vq-toast {
   border: 1px solid rgba(224, 183, 118, 0.42);
   border-radius: var(--radius-xs);
   color: #e3bd7e;
-  font-family: var(--font-mono);
+  /* 登录页统一用 UI 字体：一种字，靠字号与字重分层（Linear 式克制） */
+  font-family: var(--font-ui);
   font-size: var(--text-2xs);
   letter-spacing: 0.06em;
 }
@@ -1857,7 +1874,7 @@ body:has(.drawer-backdrop) .vq-toast {
   color: rgba(255, 255, 255, 0.58);
 }
 
-.vq-login-evidence-meta .vq-mono {
+.vq-login-evidence-meta .vq-login-label {
   color: rgba(255, 255, 255, 0.58);
   font-size: 14px;
 }
@@ -1872,7 +1889,7 @@ body:has(.drawer-backdrop) .vq-toast {
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.vq-login-brand-foot .vq-mono {
+.vq-login-brand-foot .vq-login-label {
   color: rgba(255, 255, 255, 0.55);
   font-size: 14px;
 }
