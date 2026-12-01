@@ -17,7 +17,7 @@ const CHROME = process.env.SHOT_CHROME || 'C:/Program Files/Google/Chrome/Applic
 const TMP_ROOT = process.env.R345_OUT || path.join(ROOT, '.tmp-r345-shots')
 const DOCS_DIR = path.join(ROOT, 'docs')
 const OUT_FILES = { w1440: 'r345-executor-download-1440.png', w390: 'r345-executor-download-390.png' }
-const ZIP_HREF = 'https://github.com/dingchenhui0618-arch/creator-canvas-studio/releases/download/replicate-exec-v1.0.0/visionqa-replicate-1.0.0.zip'
+const ZIP_HREF = 'https://github.com/dingchenhui0618-arch/VisionQA/releases/download/replicate-exec-v1.0.1/visionqa-replicate-1.0.1.zip'
 const SHA256 = '536d2cf3fb34d9780e808e8ee0acb870150d8201b52e9d22f5879dbe5b688578'
 if (!fs.existsSync(CHROME)) throw new Error('找不到 Chrome：' + CHROME)
 fs.mkdirSync(TMP_ROOT, { recursive: true })

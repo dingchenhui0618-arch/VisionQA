@@ -114,7 +114,7 @@ VisionQA 是一个面向短视频与电商内容团队的工作台：**找参考
 ## 仓库结构
 
 ```
-creator-canvas-studio/
+VisionQA/
 ├─ src/                 前端：Vite + React 19 + TypeScript（零 UI 框架，自研设计 token）
 │  ├─ pages/            工作台各屏（工作台 / 作品 / 雷达 / 模板 / 快捷创作 / 评审 / 画布 / 看板 …）
 │  ├─ components/       通用组件（含登录页参考资料卷轴）
@@ -206,8 +206,8 @@ creator-canvas-studio/
 要求 **Node.js ≥ 22.12**（服务端用 `node:sqlite`）。
 
 ```bash
-git clone https://github.com/dingchenhui0618-arch/creator-canvas-studio.git
-cd creator-canvas-studio
+git clone https://github.com/dingchenhui0618-arch/VisionQA.git
+cd VisionQA
 npm ci                 # 依赖（含 ffmpeg-static / ffprobe-static 静态二进制）
 npm run dev:all        # 同时起服务端与前端
 npm test               # 全部单元/契约测试
@@ -294,7 +294,9 @@ bash scripts/deploy.sh <bundle.tgz> <tag>   # 解包 → 快照 → 替换 → �
 
 ## 许可与致谢
 
-- 本仓库公开用于**产品展示与协作**；未声明开源许可证，默认保留所有权利。使用代码前请先联系作者。
+- 本仓库是**源码可见、禁止商用**：整体按 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权——
+  可以阅读、学习、研究、非商业地使用与修改，**不得用于商业目的**；
+  商用（含企业内部商用部署、SaaS 交付、二次分发收费）需单独取得书面授权。
 - `scripts/visionqa-replicate/` 可单独分发（包内 `LICENSE` 说明边界；不随包分发 ffmpeg，用户自备）。
 - 登录页参考资料卷轴组件来自 **React Bits Pro（ElasticReel）**，按原作者授权在本项目内使用，
   源码见 `src/components/ElasticReel.tsx`（文件头注明出处）。

@@ -268,7 +268,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
           '下载的是未签名的 zip：我们不买代码签名证书，所以 Windows 会拦一次（下一步说明怎么继续）。下载后先核对 SHA256，一致再解压。',
         ],
         links: [
-          { label: '下载 zip（103 KB）', href: 'https://github.com/dingchenhui0618-arch/creator-canvas-studio/releases/download/replicate-exec-v1.0.1/visionqa-replicate-1.0.1.zip', text: '解压到任意目录即可，不需要安装' },
+          { label: '下载 zip（103 KB）', href: 'https://github.com/dingchenhui0618-arch/VisionQA/releases/download/replicate-exec-v1.0.1/visionqa-replicate-1.0.1.zip', text: '解压到任意目录即可，不需要安装' },
         ],
         bullets: [
           'SHA256：d339eea32c9ee33c3dc3867abdc2b1ac80da6a29576d8c66e5cdb41b923753e4',

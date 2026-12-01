@@ -105,7 +105,7 @@ async function runInternal() {
   const models = await call('/api/models')
   check('内部匿名同样拿不到模型清单', models.status === 401, String(models.status))
   const version = await call('/api/version')
-  check('内部匿名版本保留包名、不暴露启动时间', version.status === 200 && version.json?.name === 'creator-canvas-studio' && !has(version.json, 'startedAt'), JSON.stringify(version.json))
+  check('内部匿名版本保留包名、不暴露启动时间', version.status === 200 && version.json?.name === 'visionqa' && !has(version.json, 'startedAt'), JSON.stringify(version.json))
   const health = await call('/api/health')
   check('内部健康检查保留模型标识', health.status === 200 && typeof health.json?.visionModel === 'string', JSON.stringify(health.json))
   if (!cookie) {
