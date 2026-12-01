@@ -189,7 +189,8 @@ export default function ElasticReel({ items, height = 220, speed = 0.7, classNam
         u.uRadius.value = radius
         u.uAlpha.value = bar.a
         u.uBlur.value = (1 - bar.m) * proximity * 0.6
-        u.uDim.value = (1 - bar.m) * proximity * 0.4 + (1 - proximity) * 0.12
+        // 不在鼠标附近也要能看清：基础压暗只给 4%，模糊/压暗主要发生在悬停时的邻居上
+        u.uDim.value = (1 - bar.m) * proximity * 0.38 + (1 - proximity) * 0.04
         cursor += pitch
       }
     }
