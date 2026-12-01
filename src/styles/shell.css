@@ -1772,8 +1772,9 @@ body:has(.drawer-backdrop) .vq-toast {
   position: relative;
   display: grid;
   gap: 16px;
-  max-width: 520px;
-  margin-top: 12vh;
+  /* r351：之间只写到 520，卷轴只能占半屏；放到 640，卷轴和四步都有舞台 */
+  max-width: 640px;
+  margin-top: 8vh;
 }
 
 .vq-login-brand-body h1 {
@@ -1793,12 +1794,12 @@ body:has(.drawer-backdrop) .vq-toast {
 }
 
 .vq-login-facts {
-  /* r349：只留编号与标题，四步排成 2×2，别再一行一句解释 */
+  /* r351：只留编号与标题后，四步排成一行，跟着卷轴占满这条内容线 */
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 32px;
-  margin: 16px 0 0;
-  padding: 24px 0 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 8px 0 0;
+  padding: 16px 0 0;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   list-style: none;
 }
@@ -4018,7 +4019,7 @@ body:has(.drawer-backdrop) .vq-toast {
 /* ---------- 登录页左侧的参考卷轴（r350） ---------- */
 .vq-login-reel {
   position: relative;
-  margin-top: 8px;
+  margin-top: 16px;
   border-radius: var(--radius-md);
   overflow: hidden;
   /* 深色底上再压一层极淡的托底，卷轴卡片不会飘在空气里 */

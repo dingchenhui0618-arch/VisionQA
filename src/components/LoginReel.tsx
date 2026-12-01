@@ -16,7 +16,7 @@ export default function LoginReel() {
   return (
     <div className="vq-login-reel">
       <Suspense fallback={<div className="vq-reel vq-reel--loading" />}>
-        <ElasticReel items={ITEMS} height={196} speed={0.55} />
+        <ElasticReel items={ITEMS} height={240} speed={0.5} />
       </Suspense>
     </div>
   )

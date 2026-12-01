@@ -385,6 +385,12 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             VisionQA 把「找参考 → 拆结构 → 出片 → 评审判据 → 上线看数据」串成一条链：检索公开爆款，
             复刻成可改的脚本与分镜，在自己的素材上出片，再用每万播放成本回看效果。
           </p>
+
+          {/* r351：卷轴提到四步之前——先看到内部做过的片子，再读那四步；这块也因此有了完整的一屏高度 */}
+          <Suspense fallback={<div className="vq-login-reel"><div className="vq-reel vq-reel--loading" /></div>}>
+            <LoginReel />
+          </Suspense>
+
           <ul className="vq-login-facts">
             <li>
               <span className="vq-login-label">01</span>
@@ -403,11 +409,6 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
               <strong>数据看板</strong>
             </li>
           </ul>
-
-          {/* r350：这里是原来空着的区域，摆内部做过的片子（悬停放大、邻居变虚） */}
-          <Suspense fallback={<div className="vq-login-reel"><div className="vq-reel vq-reel--loading" /></div>}>
-            <LoginReel />
-          </Suspense>
         </div>
 
         <div className="vq-login-evidence" aria-label="复刻任务示例">

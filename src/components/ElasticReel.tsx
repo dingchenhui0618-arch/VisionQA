@@ -149,13 +149,14 @@ export default function ElasticReel({ items, height = 220, speed = 0.7, classNam
       if (w === width && h === heightPx) return
       width = w
       heightPx = h
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75))
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
       renderer.setSize(w, h, false)
       camera.left = -w / 2
       camera.right = w / 2
       camera.top = h / 2
       camera.bottom = -h / 2
       camera.updateProjectionMatrix()
+      measure()
     }
 
     /** 悬停位置换算成「第几根」（可为小数）；不在上面返回 -1 */
@@ -164,34 +165,43 @@ export default function ElasticReel({ items, height = 220, speed = 0.7, classNam
       return (pointerX / width) * bars.length - 0.5
     }
 
-    const layout = (focus: number) => {
+    // 几何量只在尺寸变化时算一次：每帧重算会让卡片随鼠标「挪位置」，看起来就不流畅了。
+    // 放大改用 mesh.scale（位置固定），邻居不会被推着走。
+    const geo = { restW: 44, pitch: 52, baseH: 150, radius: 10, x0: 0 }
+    const measure = () => {
       const n = bars.length
       if (!n || !width) return
       const gap = Math.max(8, Math.round(width * 0.012))
       const side = Math.max(10, Math.round(width * 0.012))
       const avail = width - side * 2
-      const restW = Math.max(28, Math.min(46, (avail - gap * (n - 1)) / n))
-      const pitch = restW + gap
-      const baseH = Math.min(heightPx * 0.66, 210)
-      const radius = Math.max(8, Math.round(restW * 0.24))
-      let cursor = -(pitch * n - gap) / 2 + restW / 2
+      const restW = Math.max(28, Math.min(56, (avail - gap * (n - 1)) / n))
+      geo.restW = restW
+      geo.pitch = restW + gap
+      geo.baseH = Math.min(heightPx * 0.7, 232)
+      geo.radius = Math.max(8, Math.round(restW * 0.24))
+      geo.x0 = -((restW + gap) * n - gap) / 2 + restW / 2
+    }
+
+    const layout = (focus: number) => {
+      const n = bars.length
+      if (!n || !width) return
       for (let i = 0; i < n; i += 1) {
         const bar = bars[i]
         const distance = focus < 0 ? 99 : Math.abs(i - focus)
         const proximity = Math.max(0, 1 - distance / 1.5)
-        const w = restW * (1 + 1.15 * bar.m)
-        const h = baseH * (1 + 0.08 * bar.m)
-        bar.mesh.position.set(cursor, 0, 0)
+        // 宽度 1.28 倍、高度 1.1 倍：够看得出「这张是主角」，又不会挡住邻居
+        const w = geo.restW * (1 + 0.28 * bar.m)
+        const h = geo.baseH * (1 + 0.1 * bar.m)
+        bar.mesh.position.set(geo.x0 + i * geo.pitch, 0, 0)
         bar.mesh.scale.set(w + 28, h + 28, 1)
         const u = bar.mesh.material.uniforms
         u.uSize.value.set(w, h)
         u.uMargin.value = 14
-        u.uRadius.value = radius
+        u.uRadius.value = geo.radius
         u.uAlpha.value = bar.a
         u.uBlur.value = (1 - bar.m) * proximity * 0.6
         // 不在鼠标附近也要能看清：基础压暗只给 4%，模糊/压暗主要发生在悬停时的邻居上
         u.uDim.value = (1 - bar.m) * proximity * 0.38 + (1 - proximity) * 0.04
-        cursor += pitch
       }
     }
 
@@ -224,7 +234,6 @@ export default function ElasticReel({ items, height = 220, speed = 0.7, classNam
 
     const start = () => {
       if (reduce || raf) return
-      last = 0
       raf = requestAnimationFrame(frame)
     }
 
