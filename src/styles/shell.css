@@ -1717,7 +1717,8 @@ body:has(.drawer-backdrop) .vq-toast {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 32px 48px 24px;
+  /* r353：左右内距收到 32（4/8 栅格只认 4/8/12/16/24/32/48/64），卷轴这条内容线才放得下七张卡 */
+  padding: 32px 32px 24px;
   overflow: hidden;
   background: var(--ink);
   color: #ffffff;
@@ -1772,9 +1773,10 @@ body:has(.drawer-backdrop) .vq-toast {
   position: relative;
   display: grid;
   gap: 16px;
-  /* r351：之间只写到 520，卷轴只能占半屏；放到 640，卷轴和四步都有舞台 */
-  max-width: 640px;
-  margin-top: 8vh;
+  /* r353：七张卡要 720 才排得开（7×85 + 6×10），短屏由卷轴高度自己让位 */
+  max-width: 720px;
+  margin-top: 4vh;
+  min-height: 0;
 }
 
 .vq-login-brand-body h1 {
@@ -4019,8 +4021,9 @@ body:has(.drawer-backdrop) .vq-toast {
 /* ---------- 登录页左侧的参考卷轴（r350） ---------- */
 .vq-login-reel {
   position: relative;
-  height: 300px;
-  margin-top: 16px;
+  /* r353：高度跟着视口走——高屏给足舞台，短屏自己让位，不跟下面那两块抢地方 */
+  height: clamp(300px, 34vh, 400px);
+  margin-top: 8px;
   border-radius: var(--radius-md);
   overflow: hidden;
   /* 深色底上再压一层极淡的托底，卷轴卡片不会飘在空气里 */
@@ -4058,4 +4061,36 @@ body:has(.drawer-backdrop) .vq-toast {
   /* 圆角只用既有尺度（6 / 10 / 14 / 20 / 24），design-grid 守卫会拦别的值 */
   border-radius: 10px;
   object-fit: cover;
+}
+
+/* r353：适配——屏幕不够高时先让卷轴矮下来，再放手让示例卡消失，最后连导语一起收。
+   顺序是从「最不影响理解」的装饰开始退，正文标题永远留到最后。 */
+@media (max-height: 900px) {
+  .vq-login-reel {
+    height: clamp(240px, 30vh, 320px);
+  }
+
+  .vq-login-brand-body {
+    margin-top: 2vh;
+  }
+}
+
+@media (max-height: 820px) {
+  .vq-login-evidence {
+    display: none;
+  }
+
+  .vq-login-lede {
+    display: none;
+  }
+}
+
+@media (max-height: 720px) {
+  .vq-login-reel {
+    height: clamp(200px, 26vh, 260px);
+  }
+
+  .vq-login-facts {
+    display: none;
+  }
 }
