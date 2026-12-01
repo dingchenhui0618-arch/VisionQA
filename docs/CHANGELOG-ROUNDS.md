@@ -2006,3 +2006,35 @@ GitHub Release `replicate-exec-v1.0.0` 已发布（zip 与 SHA256 见上）。
 ![登录页：七格参考卷轴（真实渲染，悬停中）](r353-login-reel-1440.png)
 
 门禁：`npm test` **2369 / 2369**、`tsc -b` 0、`oxlint` 0 error、`build` 通过；新增两张图共 41KB，未引入新依赖。
+
+## 三百九十四、登录页去掉斜体英文与拉丁眉标，全站字体口径统一（r356 / v0.9.326）
+
+2026-12-01。用户说「不喜欢登录页里那些斜着的字体和数字，都换成中文阿里巴巴普惠体 3.0，全局统一」。
+
+**根因是合成斜体**：我们只自托管了正体（Figtree 与阿里巴巴普惠体 3.0 都没有斜体字面），而标签用的是 `<em>`，
+浏览器拿正体硬掰出「斜着的字」——中文尤其难看。所以：
+
+1. **全局禁用合成斜体**：`em, i { font-style: normal }`（tokens.css），强调靠字重不靠倾斜；
+2. **登录页去掉拉丁片段**：`手机号 PHONE / EMAIL` → `手机号`，`昵称 name · 可选` → `昵称（可选）`，
+   `验证码 sms code`、`密码 password`、`Two-factor`、`Reset password` 全部换中文；
+3. **拉丁眉标换中文**：左侧 `FIND · REPLICATE · REVIEW · MEASURE` 整行删掉（下面四步已经说了同一件事），
+   右侧 `SIGN IN` / `CREATE ACCOUNT` → `登录` / `注册`；
+4. **元数据小字统一到 UI 字体**：`.vq-mono`（编号 / 版本号 / 元数据那一层）从等宽体改成 `--font-ui`，
+   字距 0.04em → 0.02em；行内代码与日志块仍保留等宽体（那里等宽才有用）；
+5. 登录页标签去掉 `text-transform: uppercase` 与宽字距（中文不适用）。
+
+实测（生产域名，CDP 真渲染）：登录页里 `font-style: italic` 的元素 **0 个**、`<em>` **0 个**；
+标签与标题的字体栈都是 `Figtree, Geist, Alibaba PuHuiTi 3.0, PingFang SC, …`——
+**中文落在普惠体**，拉丁字母与数字落在 Figtree（原因见下）。
+
+![登录页（去斜体 + 中文标签）](docs/r356-login-font-1440.png)
+
+**一个必须说清的限制**：自托管的普惠体是按 unicode-range 切成约 330 块、**只含 CJK 字形**的 woff2，
+里面没有拉丁字母与阿拉伯数字（`U+0030` 那一段不存在）。所以「数字也用普惠体」这件事，
+在现有字体文件上做不到——现在的实际效果是：**中文字形 = 普惠体，拉丁字母与数字 = Figtree 正体（不再斜、不再等宽）**。
+要让数字也严格是普惠体，需要引入普惠体的**拉丁子集**字体文件（约 100–200KB），
+那是另一次「换字体资产」的改动，等用户确认再做。
+
+门禁：`npm test` **2370 / 2370**、`tsc -b` 0、`oxlint` 0 error、`design-grid` 与 `login-a11y` 守卫全绿。
+（本轮全量跑过三次：一次 4 红、一次 1 红、最后一次全绿——红的都是 `heavy-lease` / `share-visits` /
+`run-graph-snapshot` / `shot-frame-cleanup` 这类**并发 flake**，单跑都绿、CI 也绿；这是既有问题，不是本轮引入。）
