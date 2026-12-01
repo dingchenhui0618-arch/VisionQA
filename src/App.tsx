@@ -48,7 +48,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import RechargePage from './pages/RechargePage'
 import { RadarPage } from './pages/RadarPage'
 // r344：数据看板（登记上线链接 → 采公开指标 → 成本对照）
-import { MetricsPage } from './pages/MetricsPage'
+import { InsightsPage } from './pages/InsightsPage'
 import LocalWorkspacePage from './pages/LocalWorkspacePage'
 import { RequireSession } from './auth/RequireSession'
 import { useSession } from './auth/useSession'
@@ -827,12 +827,7 @@ function Workbench({
         )
       // r344：数据看板。发布环节不做，只做「登记上线链接 → 采公开指标 → 和成本放一起看」
       case 'metrics':
-        return (
-          <MetricsPage
-            onToast={notify}
-            onOpenProject={(projectId) => navigate({ kind: 'page', page: 'projects', projectId })}
-          />
-        )
+        return <InsightsPage onToast={notify} />
       case 'radar':
         return (
           <RadarPage
@@ -1279,6 +1274,17 @@ function Workbench({
               </span>
             ) : null}
             <ModelSwitch />
+            {/* r357：右上角常驻「充值」入口（用户报「按钮不见了」）——余额胶囊点开菜单，这里一步直达充值 */}
+            {route.kind !== 'admin' ? (
+              <button
+                type="button"
+                className="vq-button vq-button--primary vq-button--sm vq-topbar-recharge"
+                onClick={openRecharge}
+                title={topCredits.balance === null ? '充值积分' : '余额 ' + topCredits.balance + ' 积分 · 点这里充值'}
+              >
+                充值
+              </button>
+            ) : null}
             {route.kind !== 'admin' ? (
               <AccountMenu
                 session={session}

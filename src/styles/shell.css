@@ -4094,3 +4094,17 @@ body:has(.drawer-backdrop) .vq-toast {
     display: none;
   }
 }
+
+/* 右上角常驻的充值按钮（r357）：只占一个紧凑按钮位，窄屏先让位给余额胶囊 */
+.vq-topbar-recharge {
+  flex: none;
+  height: 28px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 720px) {
+  .vq-topbar-recharge {
+    display: none;
+  }
+}

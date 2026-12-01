@@ -1,0 +1,404 @@
+// 数据看板 v2（r357）：以「授权账号」为单位，看每个平台账号与自己发布的每条作品。
+//
+// 数据从哪来：用户在平台登录后，由本机采集端（浏览器扩展 / 本地执行器）用一次性 collectKey
+// 把数字推上来；服务端不登录任何平台、不存平台密码。采不到就是「未采集」，不填 0、不估算。
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertCircle, ArrowUpRight, Link2, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import PageHead from '../components/PageHead'
+import { useModalFocus } from '../components/useModalFocus'
+import {
+  createInsightAccount,
+  deleteInsightAccount,
+  getInsightOverview,
+  getInsightPost,
+  INSIGHT_METRIC_LABELS,
+  INSIGHT_PLATFORM_OPTIONS,
+  type InsightAccount,
+  type InsightMetric,
+  type InsightOverview,
+  type InsightPlatform,
+  type InsightPost,
+  type InsightPostDetail,
+} from '../api/insights'
+import '../styles/insights.css'
+
+type ToastFn = (message: string) => void
+
+const DASH = '—'
+
+function num(value: number | null | undefined, unit = ''): string {
+  if (value === null || value === undefined) return DASH
+  return value.toLocaleString('zh-CN') + unit
+}
+
+function deltaText(value: number | null | undefined): string {
+  if (value === null || value === undefined) return DASH
+  if (value === 0) return '持平'
+  return (value > 0 ? '+' : '') + value.toLocaleString('zh-CN')
+}
+
+function Spark({ values }: { values: (number | null)[] }) {
+  const numbers = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+  if (numbers.length < 2) return <span className="vq-insight-spark is-empty">不足两天，画不出趋势</span>
+  const max = Math.max(...numbers)
+  const min = Math.min(...numbers)
+  const span = Math.max(1, max - min)
+  return (
+    <span className="vq-insight-spark" aria-hidden="true">
+      {values.map((value, index) => {
+        const height = value === null ? 2 : Math.round(4 + ((value - min) / span) * 28)
+        return <i key={index} style={{ height: height + 'px' }} data-empty={value === null ? '1' : '0'} />
+      })}
+    </span>
+  )
+}
+
+function AccountCard({ account, onDelete }: { account: InsightAccount; onDelete: (account: InsightAccount) => void }) {
+  return (
+    <div className="vq-insight-account">
+      <div className="vq-insight-account-head">
+        <span className="vq-insight-platform">{account.platformLabel}</span>
+        <span className={'vq-insight-status' + (account.status === 'authorized' ? ' is-ok' : '')}>
+          {account.status === 'authorized' ? '已接通' : '待首次上报'}
+        </span>
+      </div>
+      <p className="vq-insight-account-name">{account.nickname}</p>
+      <div className="vq-insight-account-fans">
+        <span className="vq-insight-label">粉丝</span>
+        <strong>{num(account.followers)}</strong>
+        <span className="vq-insight-delta">今日 {deltaText(account.fansDelta)}</span>
+      </div>
+      <Spark values={account.spark} />
+      <dl className="vq-insight-account-facts">
+        <div><dt>作品</dt><dd>{num(account.posts)}</dd></div>
+        <div><dt>播放</dt><dd>{num(account.plays)}</dd></div>
+        <div><dt>互动率</dt><dd>{account.engagement === null ? DASH : account.engagement + '%'}</dd></div>
+      </dl>
+      <button type="button" className="vq-insight-account-del" onClick={() => onDelete(account)} title="取消授权并删除这个账号的数据">
+        <Trash2 size={13} />
+        取消授权
+      </button>
+    </div>
+  )
+}
+
+function MetricCard({ metric, active, onPick }: { metric: InsightMetric; active: boolean; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      className={'vq-insight-metric' + (active ? ' is-active' : '')}
+      onClick={onPick}
+      aria-pressed={active}
+    >
+      <span className="vq-insight-label">{INSIGHT_METRIC_LABELS[metric.metric]}</span>
+      <strong>{num(metric.total)}</strong>
+      <span className="vq-insight-delta">今日 {deltaText(metric.delta)}</span>
+    </button>
+  )
+}
+
+function PostDrawer({
+  post,
+  onClose,
+}: {
+  post: InsightPost
+  onClose: () => void
+}) {
+  const [detail, setDetail] = useState<InsightPostDetail | null>(null)
+  const [metric, setMetric] = useState<InsightMetric['metric']>('plays')
+  const [error, setError] = useState('')
+  // r357：浮层的焦点、Tab 兜底、锁滚与「关掉后回到那颗按钮」统一交给 useModalFocus。
+  const drawerRef = useRef<HTMLDivElement | null>(null)
+  useModalFocus(drawerRef, true, { initial: 'first', lockScroll: true })
+
+  useEffect(() => {
+    let alive = true
+    getInsightPost(post.id)
+      .then((data) => { if (alive) setDetail(data) })
+      .catch((caught) => { if (alive) setError(caught instanceof Error ? caught.message : '详情没读到') })
+    return () => { alive = false }
+  }, [post.id])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const picked = detail?.metrics.find((item) => item.metric === metric) || null
+  const filled = useMemo(() => (picked ? picked.window.filter((row) => row.value !== null) : []), [picked])
+
+  return (
+    <div className="vq-insight-drawer" role="dialog" aria-modal="true" ref={drawerRef} aria-label={'作品详情：' + post.title}>
+      <div className="vq-insight-drawer-head">
+        <div>
+          <span className="vq-insight-label">{post.platformLabel} · {post.publishedAt || '发布时间未记录'}</span>
+          <h3>{post.title}</h3>
+        </div>
+        <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={onClose} aria-label="关闭详情">
+          <X size={15} />
+        </button>
+      </div>
+
+      {post.url ? (
+        <a className="vq-insight-drawer-link" href={post.url} target="_blank" rel="noreferrer">
+          <Link2 size={13} />
+          {post.url}
+          <ArrowUpRight size={13} />
+        </a>
+      ) : null}
+
+      {error ? <p className="vq-insight-error"><AlertCircle size={14} />{error}</p> : null}
+
+      {!detail && !error ? <p className="vq-insight-muted">正在读这条作品的明细…</p> : null}
+
+      {detail && !detail.collected ? (
+        <p className="vq-insight-muted">
+          这条作品还没有采集到数据。采集端接通后，这里会按天记录播放、点赞、评论、转发与收藏。
+        </p>
+      ) : null}
+
+      {detail && detail.collected ? (
+        <>
+          <div className="vq-insight-metrics" role="group" aria-label="指标">
+            {detail.metrics.map((item) => (
+              <MetricCard key={item.metric} metric={item} active={item.metric === metric} onPick={() => setMetric(item.metric)} />
+            ))}
+          </div>
+
+          <section className="vq-insight-detail">
+            <div className="vq-insight-detail-head">
+              <h4>{INSIGHT_METRIC_LABELS[metric]} · 近 {detail.days} 天</h4>
+              <span className="vq-insight-muted">共 {filled.length} 天有数据</span>
+            </div>
+            {filled.length === 0 ? (
+              <p className="vq-insight-muted">这个指标还没有采到过数字。</p>
+            ) : (
+              <table className="vq-insight-table">
+                <thead>
+                  <tr><th scope="col">日期</th><th scope="col">{INSIGHT_METRIC_LABELS[metric]}</th><th scope="col">较前一次</th></tr>
+                </thead>
+                <tbody>
+                  {(picked?.window || []).map((row, index, all) => {
+                    const prev = index > 0 ? all[index - 1].value : null
+                    const diff = row.value !== null && prev !== null ? row.value - prev : null
+                    return (
+                      <tr key={row.day}>
+                        <td>{row.day}</td>
+                        <td className="is-num">{num(row.value)}</td>
+                        <td className="is-num">{row.value === null ? DASH : deltaText(diff)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
+  const [overview, setOverview] = useState<InsightOverview | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [authorizing, setAuthorizing] = useState(false)
+  const [platform, setPlatform] = useState<InsightPlatform>('douyin')
+  const [nickname, setNickname] = useState('')
+  const [issuedKey, setIssuedKey] = useState('')
+  const [openPost, setOpenPost] = useState<InsightPost | null>(null)
+  const [busy, setBusy] = useState('')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const data = await getInsightOverview(7)
+      setOverview(data)
+      setError('')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '看板没有读到')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { void load() }, [load])
+
+  const submitAccount = async () => {
+    if (busy) return
+    setBusy('authorize')
+    try {
+      const created = await createInsightAccount({ platform, nickname: nickname.trim() || undefined })
+      setIssuedKey(created.collectKey)
+      setNickname('')
+      await load()
+      onToast?.('账号已加入，接着把这枚采集密钥填进采集端')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '账号没有加上')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const removeAccount = async (account: InsightAccount) => {
+    if (!window.confirm('取消「' + account.nickname + '」的授权？它在这个看板上的作品与历史数据会一起删除。')) return
+    setBusy(account.id)
+    try {
+      await deleteInsightAccount(account.id)
+      await load()
+      onToast?.('已取消授权')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '没有删掉')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const kpis = overview?.kpis
+  const accounts = overview?.accounts || []
+  const posts = overview?.posts || []
+
+  return (
+    <div className="vq-page vq-insights">
+      <PageHead
+        kicker={<span className="vq-insight-kicker">数据看板</span>}
+        title="发布表现"
+        desc="授权你的平台账号，采集端按天推上自己的播放、互动与粉丝；采不到就写「未采集」，不估算、不拿别人的数据凑数。"
+        actions={(
+          <>
+            <button type="button" className="vq-button vq-button--primary vq-button--sm" onClick={() => setAuthorizing((value) => !value)}>
+              <Plus size={15} />
+              授权账号
+            </button>
+            <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => void load()} disabled={loading}>
+              <RefreshCw size={15} className={loading ? 'spin' : undefined} />
+              {loading ? '读取中…' : '刷新'}
+            </button>
+          </>
+        )}
+      />
+
+      {error ? <p className="vq-insight-error"><AlertCircle size={14} />{error}</p> : null}
+
+      {authorizing ? (
+        <section className="vq-insight-authorize">
+          <div className="vq-insight-authorize-form">
+            <label className="vq-insight-field">
+              <span className="vq-insight-label">平台</span>
+              <select value={platform} onChange={(event) => setPlatform(event.target.value as InsightPlatform)}>
+                {INSIGHT_PLATFORM_OPTIONS.map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="vq-insight-field">
+              <span className="vq-insight-label">账号名（可选）</span>
+              <input value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="例如：主号 / 品牌号" maxLength={40} />
+            </label>
+            <button type="button" className="vq-button vq-button--primary" onClick={() => void submitAccount()} disabled={Boolean(busy)}>
+              生成采集密钥
+            </button>
+          </div>
+          {issuedKey ? (
+            <div className="vq-insight-key">
+              <span className="vq-insight-label">采集密钥（只显示这一次）</span>
+              <p className="vq-insight-key-value">{issuedKey}</p>
+              <p className="vq-insight-muted">
+                把这枚密钥填进采集端（浏览器扩展 / 本机执行器）。它在你自己登录的平台里读取数据、按天推上来——
+                我们不保存你的平台密码，也不登录任何平台。换机器或怀疑泄露时，取消授权再重新生成。
+              </p>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className="vq-insight-kpis" aria-label="总览">
+        {[
+          { label: '总播放', value: num(kpis?.plays), delta: kpis?.todayPlaysDelta },
+          { label: '总互动', value: num(kpis?.interactions), delta: null },
+          { label: '粉丝合计', value: num(kpis?.followers), delta: kpis?.todayFansDelta },
+          { label: '已发布', value: num(kpis?.posts), delta: null },
+        ].map((item) => (
+          <div className="vq-insight-kpi" key={item.label}>
+            <span className="vq-insight-label">{item.label}</span>
+            <strong>{item.value}</strong>
+            {item.delta !== null && item.delta !== undefined ? <span className="vq-insight-delta">今日 {deltaText(item.delta)}</span> : <span className="vq-insight-delta is-quiet">按天采集</span>}
+          </div>
+        ))}
+      </section>
+
+      {accounts.length === 0 ? (
+        <div className="vq-insight-empty">
+          <strong>还没有授权账号</strong>
+          <p>授权一个平台账号，采集端就会按天把它的粉丝与作品数据推到这里。没有授权之前，这个看板不会显示任何数字。</p>
+          <button type="button" className="vq-button vq-button--primary vq-button--sm" onClick={() => setAuthorizing(true)}>
+            <Plus size={15} />
+            授权第一个账号
+          </button>
+        </div>
+      ) : (
+        <section className="vq-insight-accounts" aria-label="账号">
+          {accounts.map((account) => (
+            <AccountCard key={account.id} account={account} onDelete={(item) => void removeAccount(item)} />
+          ))}
+        </section>
+      )}
+
+      {accounts.length > 0 ? (
+        <section className="vq-insight-posts">
+          <div className="vq-insight-section-head">
+            <h2>已发布作品</h2>
+            <span className="vq-insight-muted">{posts.length} 条 · {kpis?.collectedPosts ?? 0} 条已采集</span>
+          </div>
+          {posts.length === 0 ? (
+            <p className="vq-insight-muted">账号接通后，采集端会把它发布的每条作品报上来；这里先空着。</p>
+          ) : (
+            <table className="vq-insight-table vq-insight-posts-table">
+              <thead>
+                <tr>
+                  <th scope="col">作品</th>
+                  <th scope="col">平台</th>
+                  <th scope="col" className="is-num">播放</th>
+                  <th scope="col" className="is-num">互动</th>
+                  <th scope="col">最近采集</th>
+                  <th scope="col"><span className="vq-insight-sr">详情</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {posts.map((post) => (
+                  <tr key={post.id} className="vq-insight-post-row">
+                    <td>
+                      <button type="button" className="vq-insight-post-title" onClick={() => setOpenPost(post)}>
+                        <span className="vq-insight-post-cover" aria-hidden="true" />
+                        <span>
+                          <strong>{post.title}</strong>
+                          <small>{post.publishedAt || '发布时间未记录'}</small>
+                        </span>
+                      </button>
+                    </td>
+                    <td>{post.platformLabel}</td>
+                    <td className="is-num">
+                      {num(post.plays)}
+                      {post.playsDelta !== null ? <small className="vq-insight-delta"> {deltaText(post.playsDelta)}</small> : null}
+                    </td>
+                    <td className="is-num">{num(post.interactions)}</td>
+                    <td>{post.collected ? post.day : '未采集'}</td>
+                    <td>
+                      <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => setOpenPost(post)}>
+                        详情
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      ) : null}
+
+      {openPost ? <PostDrawer post={openPost} onClose={() => setOpenPost(null)} /> : null}
+    </div>
+  )
+}

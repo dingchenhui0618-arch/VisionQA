@@ -1,0 +1,179 @@
+// 数据看板 v2（r357）单测：授权账号 → 采集上报 → 聚合 → 单条详情。
+//
+// 这一组的重点是「看板上的数字从哪来」：只能是采集端推上来的快照，服务端不登录任何平台、
+// 不猜、不插值。采不到就是 null，页面据此写「未采集」。
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { Readable } from 'node:stream'
+
+const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'vq-insights-'))
+process.env.DATA_DIR = DATA_DIR
+process.env.VQ_KEY_SECRET = 'test-secret-insights'
+process.env.VQ_REQUIRE_AUTH = '1'
+
+const auth = await import('../server/auth.mjs')
+const insights = await import('../server/insights.mjs')
+const { createInsightsRouter } = await import('../server/routes/insights.mjs')
+
+const AT = String.fromCharCode(64)
+const user = auth.createUser({ email: 'ins' + AT + 'vq.test', password: 'Passw0rd!demo', name: '甲', kind: 'account' })
+const other = auth.createUser({ email: 'ins2' + AT + 'vq.test', password: 'Passw0rd!demo', name: '乙', kind: 'account' })
+const cookie = auth.sessionCookie(auth.createSession(user, { userAgent: 'test', ip: '10.0.0.1' }).token).split(';')[0]
+const otherCookie = auth.sessionCookie(auth.createSession(other, { userAgent: 'test', ip: '10.0.0.1' }).token).split(';')[0]
+
+function mockReq({ method = 'GET', body = null, cookie: c = cookie, headers = {} } = {}) {
+  const req = new Readable({ read() {} })
+  req.method = method
+  req.headers = { ...(c ? { cookie: c } : {}), ...headers }
+  req.socket = { remoteAddress: '127.0.0.1' }
+  req.once = () => {}
+  if (body !== null) req.push(JSON.stringify(body))
+  req.push(null)
+  return req
+}
+
+function mockRes() {
+  const parts = []
+  return {
+    statusCode: 0,
+    headers: {},
+    writeHead(code, headers) { this.statusCode = code; Object.assign(this.headers, headers || {}) },
+    setHeader(name, value) { this.headers[name] = value },
+    write(chunk) { if (chunk) parts.push(chunk); return true },
+    end(chunk) { if (chunk) parts.push(chunk); this.writableEnded = true },
+    json() { const text = Buffer.concat(parts.map((it) => (Buffer.isBuffer(it) ? it : Buffer.from(String(it))))).toString('utf8'); return text ? JSON.parse(text) : null },
+  }
+}
+
+const router = createInsightsRouter()
+async function call({ method = 'GET', pathname, body = null, cookie: c = cookie, headers = {} } = {}) {
+  const res = mockRes()
+  const url = new URL('http://127.0.0.1' + pathname)
+  const handled = await router.handle(mockReq({ method, body, cookie: c, headers }), res, url, pathname)
+  assert.equal(handled, true, '看板路由应当认领 ' + pathname)
+  return res
+}
+
+const KEY = (key) => ({ authorization: 'Bearer ' + key })
+
+test('未登录：看板接口一律 401；采集上报只认 Bearer vqi_', async () => {
+  const overview = await call({ pathname: '/api/insights/overview', cookie: '' })
+  assert.equal(overview.statusCode, 401)
+  const ingest = await call({ method: 'POST', pathname: '/api/insights/ingest', body: { followers: 1 }, cookie: '' })
+  assert.equal(ingest.statusCode, 401)
+  assert.match(ingest.json().error, /采集密钥/)
+})
+
+test('授权账号：下发一枚只能看一次的采集密钥，库里只存 sha256', async () => {
+  const created = await call({ method: 'POST', pathname: '/api/insights/accounts', body: { platform: 'douyin', nickname: '主号' } })
+  assert.equal(created.statusCode, 201)
+  const payload = created.json()
+  assert.match(payload.collectKey, /^vqi_[A-Za-z0-9_-]{20,}$/)
+  assert.equal(payload.account.status, 'pending')
+  // 存储里不许出现明文密钥
+  const store = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'insights.json'), 'utf8'))
+  const stored = store.accounts.find((a) => a.id === payload.account.id)
+  assert.equal(String(stored.collectKeyHash).length, 64)
+  assert.equal(JSON.stringify(store).includes(payload.collectKey), false, '不许把明文 key 落盘')
+})
+
+test('不认识的平台直接 400，不会在看板上留一条采不到的账号', async () => {
+  const res = await call({ method: 'POST', pathname: '/api/insights/accounts', body: { platform: 'tiktok' } })
+  assert.equal(res.statusCode, 400)
+})
+
+test('采集上报：同一天覆盖、粉丝与作品都进快照，账号转 authorized', async () => {
+  const created = (await call({ method: 'POST', pathname: '/api/insights/accounts', body: { platform: 'xiaohongshu', nickname: '副号' } })).json()
+  const key = created.collectKey
+  const first = await call({ method: 'POST', pathname: '/api/insights/ingest', body: { day: '2026-11-30', followers: 1200, posts: [{ url: 'https://x/1', title: '第一条', plays: 100, likes: 10 }] }, cookie: '', headers: KEY(key) })
+  assert.equal(first.statusCode, 200)
+  assert.equal(first.json().followers, 1200)
+  const second = await call({ method: 'POST', pathname: '/api/insights/ingest', body: { day: '2026-11-30', followers: 1210, posts: [{ url: 'https://x/1', title: '第一条', plays: 140, likes: 12 }] }, cookie: '', headers: KEY(key) })
+  assert.equal(second.statusCode, 200)
+  const accounts = (await call({ pathname: '/api/insights/accounts' })).json().accounts
+  assert.equal(accounts.find((a) => a.id === created.account.id).status, 'authorized')
+  const snaps = insights.readSnapshots({ userId: user.id, accountId: created.account.id })
+  const fanRows = snaps.get(created.account.id + '\u0000*')
+  assert.equal(fanRows.length, 1, '同一天重复上报是覆盖，不是追加')
+  assert.equal(fanRows[0].followers, 1210)
+})
+
+test('错误密钥：401，不写任何快照', async () => {
+  const before = insights.readSnapshots({ userId: user.id }).size
+  const res = await call({ method: 'POST', pathname: '/api/insights/ingest', body: { followers: 9 }, cookie: '', headers: KEY('vqi_notarealkey000000000') })
+  assert.equal(res.statusCode, 401)
+  assert.equal(insights.readSnapshots({ userId: user.id }).size, before)
+})
+
+test('看板聚合：播放/互动合计、粉丝与播放的今日增量、互动率都对；采不到的是 null', () => {
+  const accounts = [
+    { id: 'a1', userId: 'u', platform: 'douyin', platformLabel: '抖音', nickname: '主号' },
+    { id: 'a2', userId: 'u', platform: 'bilibili', platformLabel: 'B站', nickname: '二号' },
+  ]
+  const posts = [
+    { id: 'p1', userId: 'u', accountId: 'a1', title: '第一条', createdAt: 1 },
+    { id: 'p2', userId: 'u', accountId: 'a1', title: '第二条', createdAt: 2 },
+    { id: 'p3', userId: 'u', accountId: 'a2', title: '没采到的', createdAt: 3 },
+  ]
+  const snapshots = new Map([
+    ['a1\u0000*', [{ day: '2026-11-29', followers: 1000 }, { day: '2026-11-30', followers: 1300 }]],
+    ['a1\u0000p1', [{ day: '2026-11-29', plays: 100, likes: 10, comments: 2, shares: 1, collects: 5 }, { day: '2026-11-30', plays: 300, likes: 20, comments: 3, shares: 2, collects: 8 }]],
+    ['a1\u0000p2', [{ day: '2026-11-30', plays: 200, likes: 5, comments: 1, shares: 0, collects: 2 }]],
+  ])
+  const view = insights.buildOverview({ accounts, posts, snapshots, today: '2026-11-30', days: 3 })
+  assert.equal(view.kpis.plays, 500)
+  assert.equal(view.kpis.interactions, 41)
+  assert.equal(view.kpis.followers, 1300)
+  assert.equal(view.kpis.todayPlaysDelta, 200, '只有 p1 有前值')
+  assert.equal(view.kpis.todayFansDelta, 300)
+  const douyin = view.accounts.find((a) => a.id === 'a1')
+  assert.equal(douyin.engagement, 8.2)
+  assert.equal(douyin.posts, 2)
+  const bili = view.accounts.find((a) => a.id === 'a2')
+  assert.equal(bili.followers, null, '没采到就是 null，不是 0')
+  assert.equal(bili.plays, null)
+  assert.equal(view.posts.find((p) => p.id === 'p3').collected, false)
+})
+
+test('单条作品详情：五个指标各自的总值、增量与近 N 天窗口（缺的日子是 null）', () => {
+  const post = { id: 'p1', userId: 'u', accountId: 'a1', title: '第一条' }
+  const snapshots = new Map([
+    ['a1\u0000p1', [{ day: '2026-11-28', plays: 50 }, { day: '2026-11-30', plays: 300, likes: 20 }]],
+  ])
+  const detail = insights.buildPostDetail({ post, snapshots, days: 3, today: '2026-11-30' })
+  assert.equal(detail.collected, true)
+  assert.equal(detail.lastDay, '2026-11-30')
+  const plays = detail.metrics.find((m) => m.metric === 'plays')
+  assert.equal(plays.total, 300)
+  assert.equal(plays.delta, 250, '相对上一条有数据的那天')
+  assert.deepEqual(plays.window.map((w) => w.day), ['2026-11-28', '2026-11-29', '2026-11-30'])
+  assert.equal(plays.window[1].value, null, '29 号没采到，就是 null，不插值')
+  const likes = detail.metrics.find((m) => m.metric === 'likes')
+  assert.equal(likes.delta, null)
+})
+
+test('跨账号隔离：乙看不到甲的账号与作品，也删不掉', async () => {
+  const list = (await call({ pathname: '/api/insights/accounts', cookie: otherCookie })).json().accounts
+  assert.equal(list.length, 0)
+  const overview = (await call({ pathname: '/api/insights/overview', cookie: otherCookie })).json()
+  assert.equal(overview.kpis.posts, 0)
+  const accounts = (await call({ pathname: '/api/insights/accounts' })).json().accounts
+  const first = accounts[0]
+  const del = await call({ method: 'DELETE', pathname: '/api/insights/accounts/' + first.id, cookie: otherCookie })
+  assert.equal(del.statusCode, 404, '别人的账号一律当不存在')
+})
+
+test('删账号：账号、作品、快照一起清掉，不留孤儿数据', async () => {
+  const accounts = (await call({ pathname: '/api/insights/accounts' })).json().accounts
+  const target = accounts[0]
+  const del = await call({ method: 'DELETE', pathname: '/api/insights/accounts/' + target.id })
+  assert.equal(del.statusCode, 200)
+  const after = (await call({ pathname: '/api/insights/accounts' })).json().accounts
+  assert.equal(after.some((a) => a.id === target.id), false)
+  const store = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'insights.json'), 'utf8'))
+  assert.equal(store.posts.some((p) => p.accountId === target.id), false)
+  assert.equal(insights.readSnapshots({ userId: user.id, accountId: target.id }).size, 0)
+})

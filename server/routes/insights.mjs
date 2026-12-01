@@ -1,0 +1,149 @@
+// 数据看板 v2 的 HTTP 入口（r357）：授权账号、作品、采集上报、看板聚合。
+//
+// 两条鉴权线：
+//   · 用户自己：登录态（vq_session），只能看自己账号与作品；
+//   · 采集端：Authorization: Bearer vqi_…（账号创建时下发一次），只能往这个账号上报。
+// 服务端不登录任何平台、不存平台密码——数字是采集端推上来的。
+import { readBody, sendJson } from './_shared.mjs'
+import { currentUser } from '../auth.mjs'
+import {
+  accountByCollectKey,
+  buildOverview,
+  buildPostDetail,
+  createAccount,
+  createPost,
+  ingest,
+  listAccounts,
+  listPosts,
+  platformMeta,
+  readSnapshots,
+  todayKey,
+} from '../insights.mjs'
+
+const PREFIX = '/api/insights'
+
+function fail(res, error) {
+  const status = Number(error?.status) || 500
+  if (status >= 500) console.error('[insights] ' + String(error?.stack || error))
+  sendJson(res, status, { ok: false, code: error?.code || 'INSIGHT_ERROR', error: status >= 500 ? '看板服务出了点问题，稍后再试' : String(error?.message || '请求没成功') })
+}
+
+function collectKey(req) {
+  const header = String(req.headers?.authorization || '')
+  const match = /^Bearer\s+(vqi_[A-Za-z0-9_-]{10,})$/.exec(header)
+  return match ? match[1] : ''
+}
+
+export function createInsightsRouter() {
+  return {
+    prefix: PREFIX,
+    async handle(req, res, url, pathname) {
+      if (!pathname.startsWith(PREFIX)) return false
+      const rest = pathname.slice(PREFIX.length).replace(/^\/+/, '').replace(/\/+$/, '')
+      const segments = rest ? rest.split('/') : ['']
+      try {
+        // 采集上报：只认 collectKey，不认登录态（采集端可能跑在用户浏览器扩展里）
+        if (segments[0] === 'ingest') {
+          if (req.method !== 'POST') {
+            res.setHeader?.('Allow', 'POST')
+            sendJson(res, 405, { ok: false, code: 'INSIGHT_METHOD', error: '上报只接受 POST' })
+            return true
+          }
+          const account = await accountByCollectKey(collectKey(req))
+          if (!account) {
+            sendJson(res, 401, { ok: false, code: 'INSIGHT_KEY', error: '采集密钥无效或已轮换，请在「数据看板」重新授权账号' })
+            return true
+          }
+          const body = await readBody(req)
+          const result = await ingest({
+            account,
+            day: String(body?.day || todayKey()),
+            followers: body?.followers,
+            posts: body?.posts,
+          })
+          sendJson(res, 200, { ok: true, ...result })
+          return true
+        }
+
+        const user = currentUser(req)
+        if (!user) {
+          sendJson(res, 401, { ok: false, code: 'LOGIN_REQUIRED', error: '请先登录' })
+          return true
+        }
+
+        if (segments[0] === 'overview' && req.method === 'GET') {
+          const days = Math.min(30, Math.max(3, Number(url.searchParams.get('days')) || 7))
+          const accounts = await listAccounts(user.id)
+          const posts = await listPosts(user.id)
+          const snapshots = readSnapshots({ userId: user.id })
+          sendJson(res, 200, { ok: true, days, ...buildOverview({ accounts, posts, snapshots, days }) })
+          return true
+        }
+
+        if (segments[0] === 'accounts') {
+          if (segments.length === 1 && req.method === 'POST') {
+            const body = await readBody(req)
+            const created = await createAccount({ userId: user.id, platform: body?.platform, nickname: body?.nickname, authMode: body?.authMode })
+            sendJson(res, 201, { ok: true, account: created.account, collectKey: created.collectKey })
+            return true
+          }
+          if (segments.length === 1 && req.method === 'GET') {
+            sendJson(res, 200, { ok: true, accounts: await listAccounts(user.id) })
+            return true
+          }
+          if (segments.length === 2 && req.method === 'DELETE') {
+            const { removeAccount } = await import('../insights.mjs')
+            sendJson(res, 200, await removeAccount({ userId: user.id, accountId: segments[1] }))
+            return true
+          }
+        }
+
+        if (segments[0] === 'posts') {
+          if (segments.length === 1 && req.method === 'POST') {
+            const body = await readBody(req)
+            const created = await createPost({
+              userId: user.id,
+              accountId: String(body?.accountId || ''),
+              title: body?.title,
+              url: body?.url,
+              publishedAt: body?.publishedAt,
+              cover: body?.cover,
+            })
+            sendJson(res, created.created ? 201 : 200, { ok: true, post: created.post, created: created.created })
+            return true
+          }
+          if (segments.length === 1 && req.method === 'GET') {
+            const accountId = url.searchParams.get('accountId') || ''
+            sendJson(res, 200, { ok: true, posts: await listPosts(user.id, { accountId }) })
+            return true
+          }
+          if (segments.length === 2 && req.method === 'GET') {
+            const posts = await listPosts(user.id)
+            const post = posts.find((item) => item.id === segments[1])
+            if (!post) {
+              sendJson(res, 404, { ok: false, code: 'INSIGHT_POST', error: '没有这条作品' })
+              return true
+            }
+            const accounts = await listAccounts(user.id)
+            const account = accounts.find((item) => item.id === post.accountId) || null
+            const snapshots = readSnapshots({ userId: user.id, accountId: post.accountId })
+            const days = Math.min(60, Math.max(7, Number(url.searchParams.get('days')) || 30))
+            sendJson(res, 200, { ok: true, ...buildPostDetail({ post, account, snapshots, days }) })
+            return true
+          }
+        }
+
+        if (segments[0] === 'platforms' && req.method === 'GET') {
+          sendJson(res, 200, { ok: true, platforms: Object.entries(await import('../insights.mjs').then((m) => m.INSIGHT_PLATFORMS)).map(([key]) => ({ platform: key, ...platformMeta(key) })) })
+          return true
+        }
+
+        sendJson(res, 404, { ok: false, code: 'INSIGHT_PATH', error: '未知的看板接口：' + req.method + ' ' + pathname })
+        return true
+      } catch (error) {
+        fail(res, error)
+        return true
+      }
+    },
+  }
+}

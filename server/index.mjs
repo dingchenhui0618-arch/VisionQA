@@ -95,6 +95,8 @@ import { createReplicateSpecRouter } from './routes/replicate-spec.mjs'
 // 一键复刻的创建入口（r345）：登录态开任务，协议侧仍然只认 vqc_ 令牌
 import { createReplicateJobsRouter } from './routes/replicate-jobs.mjs'
 import { createMetricsRouter } from './routes/metrics.mjs'
+// 数据看板 v2（r357）：以授权账号为单位监控已发布作品；采集端用 Bearer vqi_ 上报
+import { createInsightsRouter } from './routes/insights.mjs'
 import { currentUser, listUsers, clientIp, isAdmin } from './auth.mjs'
 import { recordClientError } from './client-errors.mjs'
 import { createReport } from './reports.mjs'
@@ -149,6 +151,7 @@ const featureRoutes = [
   createReplicateJobsRouter(),
   // 数据看板（r344）：作品上线链接 + 公开指标快照
   createMetricsRouter(),
+  createInsightsRouter(),
   // 智能体接入（r315 1b）：只认 Bearer 令牌，不认 vq_session；/api/agent 在 PUBLIC_API 里豁免登录门
   createAgentRouter(),
   createBillingRouter(),
