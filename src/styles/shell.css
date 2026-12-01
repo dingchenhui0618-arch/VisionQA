@@ -2616,8 +2616,8 @@ body:has(.drawer-backdrop) .vq-toast {
   }
 
   .vq-login-form-wrap {
+    /* 单列时卡片居中，但仍保留 372 的阅读宽度——别让它铺满整屏 */
     margin: 0 auto;
-    max-width: 100%;
   }
 }
 
@@ -2763,7 +2763,9 @@ body:has(.drawer-backdrop) .vq-toast {
   }
 
   .vq-login-form-wrap {
+    /* 只有很窄的屏才允许铺满，并且卡片的 flex 子项要能收缩（不然 390 会横滚） */
     max-width: 100%;
+    min-width: 0;
     padding: 16px;
   }
 
