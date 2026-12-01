@@ -11,7 +11,7 @@
 - Motion intensity: 2/10
 - Base spacing: 4px
 - Depth strategy: 低对比边框 + 轻阴影，画布节点用一层更清晰的选中环
-- Typography: Manrope + Noto Sans SC；标题用重量和负字距建立层次，数字与版本号用 DM Mono
+- Typography: 拉丁 Figtree（正文）/ Geist Mono（元数据），中文阿里巴巴普惠体 3.0（自托管、按 unicode-range 分片）；标题用字重与负字距建立层次
 
 ## Signature
 

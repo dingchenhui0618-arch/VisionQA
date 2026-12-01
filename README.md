@@ -190,7 +190,7 @@ creator-canvas-studio/
 
 ## 安全与隐私
 
-- **仓库不含密钥**：CI 每次跑密钥扫描（`scripts/scan-secrets.mjs`），当前 1300+ 文件零命中；
+- **仓库不含密钥**：CI 每次跑密钥扫描（`scripts/scan-secrets.mjs`），当前 1464 个文件零命中；
   环境变量样例只有占位（`deploy/env.production.example`）。
 - **上游密钥**：只存服务端，AES-256-GCM 加密落库，任何接口只返回掩码与末四位。
 - **上传与私密图**：私有缓存（`private` + ETag，按归属校验），nginx 不允许给私有目录加公共缓存。
@@ -242,7 +242,7 @@ bash scripts/deploy.sh <bundle.tgz> <tag>   # 解包 → 快照 → 替换 → �
 
 | 门 | 现状 |
 | --- | --- |
-| `npm test` | **2369 条**，全部通过（零外网、零真实模型调用） |
+| `npm test` | **2370 条**，全部通过（零外网、零真实模型调用） |
 | `npx tsc -b` | 0 error |
 | `npm run lint` | 0 error（warning 为历史遗留，逐轮清理） |
 | `npm run scan:secrets` | 1300+ 文件零命中 |
