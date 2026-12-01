@@ -4019,6 +4019,7 @@ body:has(.drawer-backdrop) .vq-toast {
 /* ---------- 登录页左侧的参考卷轴（r350） ---------- */
 .vq-login-reel {
   position: relative;
+  height: 300px;
   margin-top: 16px;
   border-radius: var(--radius-md);
   overflow: hidden;
