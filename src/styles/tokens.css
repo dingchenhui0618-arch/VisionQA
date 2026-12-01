@@ -169,6 +169,10 @@
 }
 
 html, body { font-family: var(--font-ui); }
+/* r356：全站统一字体口径——em / i 一律不合成斜体。
+   我们只自托管了正体（Figtree 与阿里巴巴普惠体 3.0 都没有斜体字面），浏览器会拿正体硬掰出
+   「斜着的字」，中文尤其难看。这里改成直体：需要强调靠字重，不靠倾斜。 */
+em, i { font-style: normal; }
 body { -webkit-font-smoothing: antialiased; text-rendering: auto; }
 button, input, select, textarea { font-family: inherit; }
 /* r336：原生输入框的焦点环（边框转墨 + 柔光）跟着走 120ms，与全站按钮同一手感。
@@ -232,4 +236,6 @@ input, select, textarea { transition: border-color var(--dur-1) var(--ease-out),
 .vq-frame::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
 .vq-frame::after { right: -1px; bottom: -1px; border-width: 0 1px 1px 0; }
 
-.vq-mono { font-family: var(--font-mono); letter-spacing: 0.04em; font-size: var(--text-2xs); text-transform: uppercase; color: var(--faint); }
+/* r356：元数据小字统一到 UI 字体（原来是等宽体，用户要求「全局统一用普惠体」）。
+   行内代码与日志块仍用 --font-mono（等宽在那儿才有用），这里只改「小标题 / 编号 / 元数据」这一层。 */
+.vq-mono { font-family: var(--font-ui); letter-spacing: 0.02em; font-size: var(--text-2xs); text-transform: uppercase; color: var(--faint); }

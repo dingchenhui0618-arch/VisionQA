@@ -375,7 +375,6 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
 
         <div className="vq-login-brand-body">
           {/* r346：文案对齐产品真实路径（找参考 → 复刻 → 评审 → 数据），不再只讲「截图评审」 */}
-          <p className="vq-login-label">Find · Replicate · Review · Measure</p>
           <h1>
             从一条爆款，
             <br />
@@ -456,7 +455,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
           ) : (
             <>
           <div className="vq-login-form-head">
-            <span className="vq-login-label">{isSignup ? 'Create account' : 'Sign in'}</span>
+            <span className="vq-login-label">{isSignup ? '注册' : '登录'}</span>
             <h2>{isSignup ? '创建账号' : '登录 VisionQA'}</h2>
           </div>
 
@@ -539,7 +538,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
               <>
                 <div className="vq-field">
                   <label className="vq-field-label" htmlFor="vq-reg-phone">
-                    手机号 <em className="vq-login-label">phone</em>
+                    手机号
                   </label>
                   <span className={`vq-input${errors.phone ? ' is-invalid' : ''}`}>
                     <Smartphone size={15} />
@@ -577,7 +576,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
                 </div>
                 <div className="vq-field">
                   <label className="vq-field-label" htmlFor="vq-reg-code">
-                    验证码 <em className="vq-login-label">sms code</em>
+                    验证码
                   </label>
                   <span className={`vq-input${errors.code ? ' is-invalid' : ''}`}>
                     <Lock size={15} />
@@ -639,7 +638,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
               <>
                 <div className="vq-field">
                   <label className="vq-field-label" htmlFor="vq-phone">
-                    手机号 <em className="vq-login-label">phone</em>
+                    手机号
                   </label>
                   <span className={`vq-input${errors.phone ? ' is-invalid' : ''}`}>
                     <Smartphone size={15} />
@@ -672,7 +671,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
                 </div>
                 <div className="vq-field">
                   <label className="vq-field-label" htmlFor="vq-sms-code">
-                    验证码 <em className="vq-login-label">sms code</em>
+                    验证码
                   </label>
                   <span className={`vq-input${errors.code ? ' is-invalid' : ''}`}>
                     <Lock size={15} />
@@ -713,7 +712,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             ) : isSignup && phoneRegistration && signupChannel === 'phone' ? null : (
               <div className="vq-field">
                 <label className="vq-field-label" htmlFor="vq-email">
-                  {isSignup ? '邮箱' : '手机号或邮箱'} <em className="vq-login-label">{isSignup ? 'email' : 'phone / email'}</em>
+                  {isSignup ? '邮箱' : '手机号或邮箱'}
                 </label>
                 <span className={`vq-input${errors.email ? ' is-invalid' : ''}`}>
                   <Mail size={15} />
@@ -742,7 +741,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             {isSignup && (
               <div className="vq-field">
                 <label className="vq-field-label" htmlFor="vq-name">
-                  昵称 <em className="vq-login-label">name · 可选</em>
+                  昵称（可选）
                 </label>
                 <span className={`vq-input${errors.name ? ' is-invalid' : ''}`}>
                   <User size={15} />
@@ -771,7 +770,7 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
             {smsMode ? null : (
             <div className="vq-field">
               <label className="vq-field-label" htmlFor="vq-password">
-                密码 <em className="vq-login-label">password</em>
+                密码
               </label>
               <span className={`vq-input${errors.password ? ' is-invalid' : ''}`}>
                 <Lock size={15} />
@@ -924,7 +923,7 @@ function TwoFactorStep({
   return (
     <>
       <div className="vq-login-form-head">
-        <span className="vq-login-label">Two-factor</span>
+        <span className="vq-login-label">两步验证</span>
         <h2>两步验证</h2>
         <p>
           {email ? email + ' 已开启两步验证。' : '这个账号已开启两步验证。'}
@@ -949,7 +948,7 @@ function TwoFactorStep({
       >
         <div className="vq-field">
           <label className="vq-field-label" htmlFor="vq-totp">
-            验证码 <em className="vq-login-label">code</em>
+            验证码
           </label>
           <span className="vq-input">
             <ShieldCheck size={15} />
@@ -1036,7 +1035,7 @@ function ForgotStep({
   return (
     <>
       <div className="vq-login-form-head">
-        <span className="vq-login-label">Reset password</span>
+        <span className="vq-login-label">找回密码</span>
         <h2>找回口令</h2>
         <p>填绑定的邮箱，我们会发一封带一次性链接的邮件，链接 30 分钟内有效。手机号账号没有绑定邮箱，收不到这封信，请让管理员在后台「重置口令」。</p>
       </div>
@@ -1057,7 +1056,7 @@ function ForgotStep({
       <form className="vq-login-form" onSubmit={submit} noValidate>
         <div className="vq-field">
           <label className="vq-field-label" htmlFor="vq-forgot-email">
-            邮箱 <em className="vq-login-label">email</em>
+            邮箱
           </label>
           <span className={'vq-input' + (error ? ' is-invalid' : '')}>
             <Mail size={15} />
