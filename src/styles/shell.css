@@ -4108,3 +4108,41 @@ body:has(.drawer-backdrop) .vq-toast {
     display: none;
   }
 }
+
+/* r358：菜单里的主按钮被 `.vq-menu button`（0,1,1）盖住了 —— 它把 color 写成 muted、背景写成透明，
+   深色底 + 深色字直接变成一块看不清的黑块（用户截图里的红圈）。这里用高一级的选择器把主按钮还原成
+   「深底白字」，并且按按钮自己的尺寸走，不跟菜单行的 padding 打架。 */
+.vq-menu .vq-button--primary {
+  width: auto;
+  height: var(--btn-h-sm);
+  padding: 0 var(--btn-pad-sm);
+  border-radius: var(--radius-sm);
+  justify-content: center;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: var(--btn-font-sm);
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+
+.vq-menu .vq-button--primary:hover:not(:disabled) {
+  background: #000000;
+  color: #ffffff;
+}
+
+/* ghost 变体同理：菜单行那条会把边框写没，这里恢复描边按钮的样子（焦点环也一样） */
+.vq-menu .vq-button--ghost {
+  width: auto;
+  height: var(--btn-h-sm);
+  padding: 0 var(--btn-pad-sm);
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-raised);
+  color: var(--ink);
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
+}
+
+.vq-menu .vq-button--ghost:hover:not(:disabled) {
+  border-color: var(--ink);
+  color: var(--ink);
+}

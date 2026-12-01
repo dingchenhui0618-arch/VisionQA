@@ -2091,3 +2091,22 @@ GitHub Release `replicate-exec-v1.0.0` 已发布（zip 与 SHA256 见上）。
 旧数据仍可读，只是不再占位置）。测试 **2379 / 2379**（新增 9 条看板 v2 单测，含跨账号隔离与「同日覆盖」），
 `tsc -b` 0、`oxlint` 0 error、`design-grid` / `press-motion` / `modal-focus` 守卫全绿
 （抽屉按仓库约定挂了 `useModalFocus`，悬停变色补了过渡）。
+
+## 三百九十六、账号菜单里的「去充值」变成黑块（r358 / v0.9.328）
+
+2026-12-01。用户截图红圈：账号菜单里那颗「去充值」是一块圆角黑块，字几乎看不见。
+
+**根因是选择器权重**：`.vq-menu button`（0,1,1）比 `.vq-button--primary`（0,1,0）高一级，
+它把 `color` 写成 `--muted`、背景写成 `transparent`；主按钮的深色底留着、深色字进来，对比度掉到 1:1 左右。
+实测（CDP 读计算样式）：`bg: rgba(0,0,0,0)`、`color: rgb(93,93,93)` —— 这就是那块黑字。
+
+**修法**：补一组高一档的还原规则 `.vq-menu .vq-button--primary`（深底 `--ink` + 白字 + 按钮自己的尺寸 + 过渡），
+同时把 `.vq-menu .vq-button--ghost` 也还原（同一条规则会把描边按钮的边框写没）。
+修后实测：`bg: rgb(17,17,17)`、`color: rgb(255,255,255)`，对比度约 19:1。
+
+![账号菜单里的充值按钮（修后）](docs/r358-account-menu.png)
+
+新加一条守卫 `test/menu-button.test.mjs`（3 条）：菜单里的主按钮必须是深底白字、悬停也保持白字，
+并带一条反证（把还原规则改名，检查必须变红）——这类「权重被盖」的问题下次会当场红。
+
+门禁：`npm test` **2382 / 2382**、`tsc -b` 0、`oxlint` 0 error、`press-motion` / `design-grid` 全绿。
