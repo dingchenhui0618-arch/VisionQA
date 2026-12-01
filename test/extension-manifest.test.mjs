@@ -48,10 +48,11 @@ test('content.js 有 7 个平台适配器，且域名只覆盖白名单里的那
 
 test('下载包：public/downloads 里的 zip 与 dist-installer 的 SHA256 一致', () => {
   assert.ok(fs.existsSync(PUBLIC_ZIP), '站点下载目录里没有采集端 zip')
-  const sums = fs.readFileSync(path.join(ROOT, 'dist-installer/SHA256SUMS.txt'), 'utf8')
+  // 校验文件与 zip 一起放在 public/downloads（入库、CI 也读得到）；dist-installer 只是本地产物
+  const sums = fs.readFileSync(path.join(ROOT, 'public/downloads/SHA256SUMS.txt'), 'utf8')
   const expected = sums.trim().split(/\s+/)[0]
   const actual = createHash('sha256').update(fs.readFileSync(PUBLIC_ZIP)).digest('hex')
-  assert.equal(actual, expected, 'zip 与 SHA256SUMS 对不上，重新跑 node scripts/pack-extension.mjs')
+  assert.equal(actual, expected, 'zip 与 SHA256SUMS 对不上，重新跑 node scripts/pack-extension.mjs 并提交 public/downloads')
 })
 
 test('popup 文案与仓库口径一致：只读、不改平台内容', () => {

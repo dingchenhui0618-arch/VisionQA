@@ -99,6 +99,12 @@ const zipPath = path.join(OUT_DIR, zipName)
 fs.writeFileSync(zipPath, zip)
 const sha = createHash('sha256').update(zip).digest('hex')
 fs.writeFileSync(path.join(OUT_DIR, 'SHA256SUMS.txt'), sha + '  ' + zipName + '\n')
+// 站点下载目录也放一份：这个目录进仓库，CI 才能核对「public 里的 zip 与这里一致」。
+// （dist-installer/ 是构建产物、不入库，只有它的话 CI 上必然 ENOENT —— r359 的 CI 就这么红过一次）
+const PUBLIC_DIR = path.join(ROOT, 'public', 'downloads')
+fs.mkdirSync(PUBLIC_DIR, { recursive: true })
+fs.writeFileSync(path.join(PUBLIC_DIR, zipName), zip)
+fs.writeFileSync(path.join(PUBLIC_DIR, 'SHA256SUMS.txt'), sha + '  ' + zipName + '\n')
 console.log('打包完成：' + zipPath)
 console.log('大小 ' + zip.length + ' 字节 · 文件 ' + files.length + ' 个')
 console.log('SHA256 ' + sha)
