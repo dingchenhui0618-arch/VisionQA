@@ -35,6 +35,25 @@ test('不带引号的 env 写法也认，但只认全大写变量名 + 随机串
   assert.deepEqual(scanText('MAX_BUFFER=33554432', 'server/f.mjs'), [])
 })
 
+test('配置枚举不是密钥：变量名以 _SCOPE / _MODEL / _PROVIDER 这类收尾时放行，_KEY / _TOKEN 照常报', () => {
+  // r354 并入 legacy 插件仓库时出现的 5 条误报，全是这种「长枚举值」：
+  // 值长到 24 位以上，但语义是作用域 / 模型 id / 区域 / 授权状态。
+  const allowed = [
+    'VISIONQA_ORCHESTRATOR_DEEPSEEK_DATA_SCOPE=STRUCTURED_REPAIR_FACTS_NO_IMAGES',
+    'VISION_REPAIR_QWEN_DATA_SCOPE=MODEL_DRAFT_AND_PRODUCT_REFERENCES',
+    'VISION_PROVIDER=aliyun-bailian-cn-beijing',
+    'VISION_PROVIDER_APPROVED=aliyun-bailian-cn-beijing',
+    'VISION_MODEL=qwen3-vl-plus-2025-12-19',
+  ]
+  for (const line of allowed) {
+    assert.deepEqual(scanText(line, 'legacy/visionqa-plugin/web/.env.example'), [], '不该报：' + line)
+  }
+  // 同一份文件里，只要变量名是 KEY / TOKEN，照样必须报出来
+  const stillHits = scanText('VISION_REPAIR_QWEN_API_KEY=8f14e45fceea167a5a36dedd4bea2543', 'legacy/visionqa-plugin/web/.env.example')
+  assert.equal(stillHits.length, 1)
+  assert.equal(stillHits[0].rule, 'env-assignment')
+})
+
 test('连接串里的口令与 JWT', () => {
   assert.equal(scanText('const url = "postgres://app:s3cr3tP4ss@db.internal:5432/app"', 'server/g.mjs')[0].rule, 'url-credentials')
   const jwt = 'eyJhbGciOiJIUzI1NiJ9' + '.' + 'eyJzdWIiOiIxMjM0NTY3ODkwIn0' + '.' + 'dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U'

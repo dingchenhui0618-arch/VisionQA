@@ -31,10 +31,16 @@ export const RULES = [
   ['url-credentials', '连接串里的口令', /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]{1,64}:[^\s/@]{6,}@/i],
   // 只认字符串字面量：password: hash(x) 这种表达式不报，否则真报告会被淹掉
   ['assigned-secret', '赋值给 key/secret/token 的随机串', /\b(?:api[_-]?key|apikey|secret|secret[_-]?key|password|passwd|pwd|token|access[_-]?key|private[_-]?key)\b\s*[:=]\s*(['"`])([^'"`\n]{16,})\1/i],
-  // 不带引号的赋值只认「全大写变量名 = 随机串」，缩小到 env / shell / yaml 的写法
-  // 值里不许有 / 和 .：否则 DATA_DIR=/var/lib/visionqa 这种路径全被当成密钥（实测 5 条噪音）
-  ['env-assignment', '不带引号的赋值', /^\s*(?:export\s+)?[A-Z][A-Z0-9_]{3,}\s*=\s*([A-Za-z0-9_-]{24,})\s*$/],
+  // 不带引号的赋值只认「全大写变量名 = 随机串」，缩小到 env / shell / yaml 的写法。
+  // 值里不许有 / 和 .：否则 DATA_DIR=/var/lib/visionqa 这种路径全被当成密钥（实测 5 条噪音）。
+  // 第 1 组是变量名：名字以 _SCOPE / _MODEL / _PROVIDER 这类收尾的，值再长也不会是密钥
+  // （r354 并入 legacy 插件仓库时，5 条误报全是这种「配置枚举值」，见 NON_SECRET_NAME）。
+  ['env-assignment', '不带引号的赋值', /^\s*(?:export\s+)?([A-Z][A-Z0-9_]{3,})\s*=\s*([A-Za-z0-9_-]{24,})\s*$/],
 ]
+
+// 变量名以这些后缀收尾时，「值」是配置枚举（作用域、模型 id、区域、模式…），不是密钥。
+// 只认明确的后缀：xxx_KEY / xxx_TOKEN / xxx_SECRET 仍然照常扫，免得把真 Key 放过。
+const NON_SECRET_NAME = /_(?:SCOPE|MODEL|MODELS|PROVIDER|PROVIDERS|APPROVED|ENABLED|PATH|ID|IDS|NAME|DIR|URL|BASE_URL|MODE|REGION|ENDPOINT|POLICY|LEVEL|VERSION|TYPE|KIND|TAG|TAGS|SIZE|COUNT|LIMIT|DAYS)\s*$/i
 
 // 值里带这些词就是占位符 / 环境变量 / 文档示例，不当真密钥。
 const PLACEHOLDER = [
@@ -121,6 +127,7 @@ export function scanText(text, file = '<text>') {
       const match = re.exec(line)
       if (!match) continue
       const raw = match[2] || match[1] || match[0]
+      if (id === 'env-assignment' && NON_SECRET_NAME.test(String(match[1] || ''))) continue
       if (id === 'assigned-secret' && !looksRandom(raw)) continue
       if (id !== 'private-key' && hasPlaceholder(match[0])) continue
       findings.push({ file, line: index + 1, rule: id, why, value: maskValue(raw) })
