@@ -362,8 +362,12 @@ const server = http.createServer(async (req, res) => {
   req.vqTraceId = trace.traceId
   res.setHeader('X-Request-Id', trace.traceId)
   res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  // r360：采集端（浏览器扩展）用 Bearer vqi_… 上报，预检请求会带 Authorization。
+  // 全局放开这一个请求头不会放宽鉴权：跨域一律不允许带 Cookie（Allow-Origin 是 *），
+  // 而 vqi_ 密钥本身就是要被发出去的那个东西，能不能用只看它有没有效。
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS')
+  res.setHeader('Access-Control-Max-Age', '600')
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
 
   const url = new URL(req.url, 'http://localhost')
