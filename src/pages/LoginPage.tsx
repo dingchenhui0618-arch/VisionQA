@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ScanSearch, ShieldCheck, Smartphone, User } from 'lucide-react'
 import {
@@ -14,6 +14,8 @@ import { forgotPassword, getAuthConfig, sendSmsCode } from '../api/auth'
 import type { SmsLoginConfig } from '../api/auth'
 import { useSiteInfo, useUiMode } from '../api/app'
 import { FeedbackModal } from '../components/FeedbackModal'
+// 内部参考卷轴：three 在独立 chunk，懒加载
+const LoginReel = lazy(() => import('../components/LoginReel'))
 import { TiltCard } from '../components/TiltCard'
 import '../styles/shell.css'
 
@@ -401,6 +403,11 @@ export function LoginPage({ notice, onSignIn, onSignInSms, onRegister, onVerifyT
               <strong>数据看板</strong>
             </li>
           </ul>
+
+          {/* r350：这里是原来空着的区域，摆内部做过的片子（悬停放大、邻居变虚） */}
+          <Suspense fallback={<div className="vq-login-reel"><div className="vq-reel vq-reel--loading" /></div>}>
+            <LoginReel />
+          </Suspense>
         </div>
 
         <div className="vq-login-evidence" aria-label="复刻任务示例">

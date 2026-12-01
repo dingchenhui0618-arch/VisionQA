@@ -4000,3 +4000,45 @@ body:has(.drawer-backdrop) .vq-toast {
     background-color var(--dur-1) var(--ease-out),
     border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
+
+/* ---------- 登录页左侧的参考卷轴（r350） ---------- */
+.vq-login-reel {
+  position: relative;
+  margin-top: 8px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  /* 深色底上再压一层极淡的托底，卷轴卡片不会飘在空气里 */
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.vq-reel {
+  position: relative;
+  width: 100%;
+}
+
+.vq-reel[data-ready='0'] {
+  opacity: 0;
+}
+
+.vq-reel[data-ready='1'] {
+  opacity: 1;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+.vq-reel--loading {
+  height: 196px;
+}
+
+.vq-reel--fallback {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+}
+
+.vq-reel--fallback img {
+  height: 100%;
+  border-radius: 8px;
+  object-fit: cover;
+}
