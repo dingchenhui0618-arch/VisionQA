@@ -2759,7 +2759,7 @@ body:has(.drawer-backdrop) .vq-toast {
   }
 
   .vq-login-panel {
-    padding: 24px 16px 40px;
+    padding: 24px 16px 32px;
   }
 
   .vq-login-form-wrap {
@@ -4051,6 +4051,7 @@ body:has(.drawer-backdrop) .vq-toast {
 
 .vq-reel--fallback img {
   height: 100%;
-  border-radius: 8px;
+  /* 圆角只用既有尺度（6 / 10 / 14 / 20 / 24），design-grid 守卫会拦别的值 */
+  border-radius: 10px;
   object-fit: cover;
 }
