@@ -3,7 +3,7 @@
 // 数据从哪来：用户在平台登录后，由本机采集端（浏览器扩展 / 本地执行器）用一次性 collectKey
 // 把数字推上来；服务端不登录任何平台、不存平台密码。采不到就是「未采集」，不填 0、不估算。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, ArrowUpRight, Link2, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowUpRight, Download, Link2, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import PageHead from '../components/PageHead'
 import { useModalFocus } from '../components/useModalFocus'
 import {
@@ -309,6 +309,18 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
                 把这枚密钥填进采集端（浏览器扩展 / 本机执行器）。它在你自己登录的平台里读取数据、按天推上来——
                 我们不保存你的平台密码，也不登录任何平台。换机器或怀疑泄露时，取消授权再重新生成。
               </p>
+              <ol className="vq-insight-steps">
+                <li>装扩展：下载 zip 解压，chrome://extensions 开「开发者模式」→「加载已解压的扩展程序」。</li>
+                <li>把上面这枚密钥粘进扩展弹窗，选平台，保存。</li>
+                <li>保持该平台已登录，点「立即采集」；之后每 6 小时自动跑一次。</li>
+              </ol>
+              <div className="vq-insight-downloads">
+                <a className="vq-button vq-button--ghost vq-button--sm" href="/downloads/visionqa-insight-extension-1.0.0.zip" download>
+                  <Download size={15} />
+                  下载采集端（33 KB）
+                </a>
+                <a className="vq-insight-muted" href="#/help/insights">看接入说明</a>
+              </div>
             </div>
           ) : null}
         </section>

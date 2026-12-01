@@ -101,6 +101,24 @@ test('采集上报：同一天覆盖、粉丝与作品都进快照，账号转 a
   assert.equal(fanRows[0].followers, 1210)
 })
 
+test('采集端跨域预检：OPTIONS 204，只放开 ingest，不允许带 Cookie', async () => {
+  const res = mockRes()
+  const url = new URL('http://127.0.0.1/api/insights/ingest')
+  const handled = await router.handle(
+    mockReq({ method: 'OPTIONS', cookie: '', headers: { origin: 'chrome-extension://abcdefghijklmnop' } }),
+    res,
+    url,
+    '/api/insights/ingest',
+  )
+  assert.equal(handled, true)
+  assert.equal(res.statusCode, 204)
+  assert.equal(res.headers['Access-Control-Allow-Origin'], '*')
+  assert.match(res.headers['Access-Control-Allow-Headers'], /authorization/i)
+  // 预检不能顺手把别的接口也放开：登录态接口不收跨域
+  const other = await call({ pathname: '/api/insights/overview', cookie: '' })
+  assert.equal(other.statusCode, 401)
+})
+
 test('错误密钥：401，不写任何快照', async () => {
   const before = insights.readSnapshots({ userId: user.id }).size
   const res = await call({ method: 'POST', pathname: '/api/insights/ingest', body: { followers: 9 }, cookie: '', headers: KEY('vqi_notarealkey000000000') })

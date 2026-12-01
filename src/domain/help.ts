@@ -2,7 +2,7 @@
 // 地址：#/help 是目录，#/help/<slug> 是单篇（见 router.ts）；页面在 src/pages/HelpPage.tsx。
 // 只写产品真的怎么做：快速上手、核心功能、积分与额度、协议与合规；
 // 工作流是管理员 beta，不在这份用户帮助里占一节。
-export type HelpSlug = 'quick-start' | 'features' | 'credits' | 'compliance' | 'executor'
+export type HelpSlug = 'quick-start' | 'features' | 'credits' | 'compliance' | 'executor' | 'insights'
 
 /** 旧地址还留在按钮与历史书签里：认出来，映射到新文章，不让链接变成 404。 */
 export type LegacyHelpSlug = 'replicate-failed' | 'copyright'
@@ -312,6 +312,39 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
       },
     ],
     related: ['quick-start', 'features'],
+  },
+  {
+    slug: 'insights',
+    title: '数据看板：授权账号 + 采集端',
+    summary: '用浏览器扩展把你各平台账号的作品数据按天送进看板；采不到就写「未采集」，不估算。',
+    kicker: '数据看板 / Insights',
+    updatedAt: '2026-12-01',
+    sections: [
+      {
+        heading: '看板读的是什么',
+        paragraphs: [
+          '看板只显示**你授权过的账号**：粉丝、每条作品的播放 / 点赞 / 评论 / 分享 / 收藏，按天存一份快照，今日增量就是两条快照的差。',
+          '数字全部来自你自己账号后台：我们的服务端不登录任何平台、不保存平台密码。抽不到的数字一律写「未采集」——不填 0、不估算、也不拿别人的公开数字凑数。',
+        ],
+      },
+      {
+        heading: '三步接上采集端',
+        bullets: [
+          '① 打开 chrome://extensions，右上角开「开发者模式」，点「加载已解压的扩展程序」，选中解压出来的目录。',
+          '② 在看板点「授权账号」→ 生成一枚 vqi_… 采集密钥（只显示这一次），粘进扩展弹窗。',
+          '③ 保持对应平台的账号**已登录**，点扩展里的「立即采集」。之后它每 6 小时自动跑一次。',
+        ],
+      },
+      {
+        heading: '采集端的已知边界（照实说）',
+        bullets: [
+          '解析是按页面结构读的 heuristics：平台一改版，某些页面会读不到（结果是 0 条 + 明确提示），不会静默上报错误数字。',
+          '没有链接的作品会被丢弃：服务端按链接去重，没链接的没法去重。',
+          '一台机器一个平台一个账号；同一平台多账号要分浏览器 profile 或用不同机器。',
+        ],
+      },
+    ],
+    related: ['quick-start', 'executor'],
   },
 ]
 

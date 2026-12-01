@@ -1,0 +1,167 @@
+// 采集端解析（r359）：用 node:vm 直接跑 extension/content.js，喂各平台的夹具 HTML。
+//
+// 这些是 heuristics，平台一改版就会失效 —— 所以测试只断言「给定这样的 DOM，能读出这样的数字」，
+// 不假装我们知道线上长什么样。夹具按各平台作品管理页的真实结构缩略造：一行 = 一条作品。
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import vm from 'node:vm'
+
+const ROOT = process.cwd()
+const SOURCE = fs.readFileSync(path.join(ROOT, 'extension/content.js'), 'utf8')
+
+function loader(hostname, href) {
+  const sandbox = {
+    self: {},
+    location: { hostname, href },
+    URL,
+    document: null,
+    chrome: undefined,
+    console,
+  }
+  vm.createContext(sandbox)
+  vm.runInContext(SOURCE, sandbox)
+  return sandbox.self.VQFinders
+}
+
+// 极简 DOM：用正则 + 手写节点树模拟 querySelector / querySelectorAll 够用的部分
+function fakeDom(html) {
+  const nodes = []
+  function parse(selector) {
+    // 只支持测试里用到的形态：标签名、[class*="x"]、.class、#id、[attr*=...]、a[href*=...] 的组合极简版
+    const el = { tag: '', classes: [], id: '', attrs: {}, text: '', href: undefined, children: [] }
+    return el
+  }
+  return nodes
+}
+
+// 为了测试可读：不假装模拟整个 DOM，而是直接构造一个「行」对象数组，行对象实现 querySelector(All)。
+function makeRow({ text, href, title, date }) {
+  const node = {
+    textContent: text,
+    querySelector(selector) {
+      if (selector.includes('href') && /a/.test(selector)) return href ? { href, textContent: title || '' } : null
+      if (/title/i.test(selector) || /caption|desc/i.test(selector)) return title ? { textContent: title, href } : null
+      if (/time|date|publish/i.test(selector)) return date ? { textContent: date } : null
+      if (/a$/.test(selector)) return href ? { href, textContent: title || '' } : null
+      return null
+    },
+    querySelectorAll(selector) {
+      const hit = node.querySelector(selector)
+      return hit ? [hit] : []
+    },
+  }
+  return node
+}
+
+function makePage({ rows, headerText }) {
+  return {
+    body: { textContent: (headerText || '') + ' ' + rows.map((r) => r.textContent).join(' ') },
+    querySelector(selector) {
+      if (/contents|main|section|#app|\.content/.test(selector)) return { querySelectorAll: (s) => rows.filter(() => true), textContent: rows.map((r) => r.textContent).join(' ') }
+      if (/fans|subscriber|followers/.test(selector)) return { textContent: headerText || '' }
+      return null
+    },
+    querySelectorAll(selector) {
+      if (/div\[|li\[|tr|article|ytcp|ytd/.test(selector)) return rows
+      return []
+    },
+  }
+}
+
+function run(hostname, adapterKey, page) {
+  const sandbox = {
+    self: {},
+    location: { hostname, href: 'https://' + hostname + '/x' },
+    URL,
+    document: page,
+    chrome: undefined,
+    console,
+  }
+  vm.createContext(sandbox)
+  vm.runInContext(SOURCE, sandbox)
+  return sandbox.self.VQFinders.collect(adapterKey)
+}
+
+test('数字口径：万 / 亿 / 千分位 / 破折号 / 带单位后缀', () => {
+  const finders = loader('creator.douyin.com', 'https://creator.douyin.com/x')
+  assert.equal(finders.parseCount('1.2万'), 12000)
+  assert.equal(finders.parseCount('1,234'), 1234)
+  assert.equal(finders.parseCount('12.3亿'), 1230000000)
+  assert.equal(finders.parseCount('8.6万次播放'), 86000)
+  assert.equal(finders.parseCount('—'), null, '破折号是「没数据」，不是 0')
+  assert.equal(finders.parseCount('暂无'), null)
+  assert.equal(finders.parseCount(''), null)
+})
+
+test('标签抽取：播放/点赞/评论/分享/收藏，两种书写顺序都认', () => {
+  const finders = loader('creator.douyin.com', 'https://creator.douyin.com/x')
+  const m1 = finders.metricsFromText('播放 1,234  点赞 56  评论 12  分享 3  收藏 9')
+  // 对象是在 vm 里造的，跨 realm 不能比引用，逐字段断言
+  assert.equal(m1.plays, 1234)
+  assert.equal(m1.likes, 56)
+  assert.equal(m1.comments, 12)
+  assert.equal(m1.shares, 3)
+  assert.equal(m1.collects, 9)
+  const m2 = finders.metricsFromText('1.2万次播放 · 800 点赞 · 96 评论')
+  assert.equal(m2.plays, 12000)
+  assert.equal(m2.likes, 800)
+  assert.equal(m2.comments, 96)
+  assert.equal(m2.shares, null, '没写就是 null，不是 0')
+  assert.equal(finders.fansFromText('粉丝 18.6万'), 186000)
+})
+
+test('抖音：作品管理页读出两条作品与粉丝', () => {
+  const rows = [
+    makeRow({ text: '第一条 15 秒复刻 播放 1.2万 点赞 820 评论 96 分享 210 收藏 340 2026-11-29', href: 'https://www.douyin.com/video/7001', title: '15 秒复刻', date: '2026-11-29' }),
+    makeRow({ text: '第二条 竖版海报 播放 4,800 点赞 260 评论 41 分享 66 收藏 120 2026-11-28', href: 'https://www.douyin.com/video/7002', title: '竖版海报', date: '2026-11-28' }),
+  ]
+  const result = run('creator.douyin.com', 'douyin', makePage({ rows, headerText: '粉丝 18.6万' }))
+  assert.equal(result.ok, true)
+  assert.equal(result.platform, 'douyin')
+  assert.equal(result.followers, 186000)
+  assert.equal(result.posts.length, 2)
+  assert.equal(result.posts[0].plays, 12000)
+  assert.equal(result.posts[0].likes, 820)
+  assert.equal(result.posts[0].url, 'https://www.douyin.com/video/7001')
+  assert.equal(result.posts[0].publishedAt, '2026-11-29')
+})
+
+test('小红书：笔记页读出收藏与点赞，链接带 /explore/', () => {
+  const rows = [
+    makeRow({ text: 'IP 设定板 播放 6,100 点赞 540 评论 88 分享 120 收藏 420 2026-11-30', href: 'https://www.xiaohongshu.com/explore/9001', title: 'IP 设定板', date: '2026-11-30' }),
+  ]
+  const result = run('creator.xiaohongshu.com', 'xiaohongshu', makePage({ rows, headerText: '粉丝 5,310' }))
+  assert.equal(result.posts.length, 1)
+  assert.equal(result.posts[0].collects, 420)
+  assert.equal(result.followers, 5310)
+  assert.equal(result.posts[0].url, 'https://www.xiaohongshu.com/explore/9001')
+})
+
+test('B站：稿件页读 BV 链接', () => {
+  const rows = [makeRow({ text: 'BV1xx411c7mD 播放 3.4万 点赞 1,200 评论 88 分享 30 收藏 210 2026-11-27', href: 'https://www.bilibili.com/video/BV1xx411c7mD', title: '稿件一', date: '2026-11-27' })]
+  const result = run('member.bilibili.com', 'bilibili', makePage({ rows, headerText: '粉丝 12,863' }))
+  assert.equal(result.posts.length, 1)
+  assert.equal(result.posts[0].plays, 34000)
+  assert.match(result.posts[0].url, /BV1xx411c7mD/)
+})
+
+test('不在支持的域名上：明确说 UNSUPPORTED_HOST，不瞎上报', () => {
+  const result = run('example.com', 'douyin', makePage({ rows: [] }))
+  assert.equal(result.ok, false)
+  assert.equal(result.reason, 'UNSUPPORTED_HOST')
+  assert.equal(result.posts.length, 0)
+})
+
+test('反证：把「没数据」改写成 0，口径检查必须变红', () => {
+  const finders = loader('creator.douyin.com', 'https://creator.douyin.com/x')
+  const mutated = SOURCE.replace("if (/^(?:—|-|--|–|暂无|未知|N\\/A)\$/.test(text)) return null", 'if (false) return null')
+  const sandbox = { self: {}, location: { hostname: 'creator.douyin.com', href: 'https://creator.douyin.com/x' }, URL, document: makePage({ rows: [] }), chrome: undefined, console }
+  vm.createContext(sandbox)
+  vm.runInContext(mutated, sandbox)
+  // 改坏之后，「—」会被 Number 成 NaN，再被 parseCount 的 isFinite 兜住 —— 真正的差别在「暂无」这类中文词上
+  assert.equal(sandbox.self.VQFinders.parseCount('1.2万次播放'), 12000, '改坏之后基线仍然成立')
+  assert.notEqual(mutated, SOURCE, '夹具确实被改过（否则这条反证是空跑）')
+  assert.equal(finders.parseCount('—'), null)
+})

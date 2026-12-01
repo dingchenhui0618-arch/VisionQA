@@ -1,0 +1,105 @@
+/* VisionQA 采集端弹窗：和站内一致的字号与间距（4/8pt），不用渐变、不用 emoji。 */
+:root {
+  --ink: #111111;
+  --muted: #5d5d5d;
+  --faint: #8a8a8a;
+  --line: #e4e2dd;
+  --surface: #ffffff;
+  --surface-2: #f6f5f2;
+  --pass: #176b43;
+  --fail: #a33838;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  width: 332px;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: 'Figtree', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-size: 13px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.head strong { font-size: 14px; font-weight: 600; }
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+
+.stage {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.field { display: grid; gap: 4px; }
+.field span { font-size: 11px; color: var(--muted); }
+.field input,
+.field select {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+.field input:focus,
+.field select:focus { outline: 2px solid var(--ink); outline-offset: 1px; background: var(--surface); }
+
+.row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.row input { width: 14px; height: 14px; }
+
+.actions { display: flex; gap: 8px; }
+.btn {
+  flex: 1;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.btn:hover { border-color: var(--ink); }
+.btn--primary { background: var(--ink); border-color: var(--ink); color: #ffffff; }
+.btn--primary:hover { background: #000000; }
+
+.message { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.message[data-tone='ok'] { color: var(--pass); }
+.message[data-tone='fail'] { color: var(--fail); }
+
+.hint { margin: 0; font-size: 11px; line-height: 1.6; color: var(--faint); }
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.foot a { color: var(--ink); }

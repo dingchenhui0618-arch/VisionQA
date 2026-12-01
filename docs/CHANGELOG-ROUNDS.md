@@ -2110,3 +2110,40 @@ GitHub Release `replicate-exec-v1.0.0` 已发布（zip 与 SHA256 见上）。
 并带一条反证（把还原规则改名，检查必须变红）——这类「权重被盖」的问题下次会当场红。
 
 门禁：`npm test` **2382 / 2382**、`tsc -b` 0、`oxlint` 0 error、`press-motion` / `design-grid` 全绿。
+
+## 三百九十七、浏览器采集端（r359 / v0.9.329）
+
+2026-12-01。用户说「全做 开始吧 直接实现最终一步」——把各平台的数据采集端做成可用形态。
+
+**形态**：Chrome MV3 扩展（`extension/`），只读，不改平台任何内容；Cookie 不出浏览器。
+
+```
+chrome.alarms（每 6 小时 / 手动）
+  → 打开或复用该平台后台页 → chrome.scripting 注入 content.js（跑在用户登录态里）
+  → 按行读作品 + 标签对应数字（播放/点赞/评论/分享/收藏/粉丝）
+  → POST /api/insights/ingest（Bearer vqi_…）
+```
+
+| 文件 | 作用 |
+| --- | --- |
+| `extension/manifest.json` | MV3；权限只有 storage/alarms/tabs/scripting；host 白名单 7 个平台 + visionqa.cn，**没有 `<all_urls>`** |
+| `extension/background.js` | 定时器、开页面、注入、上报；401 直接停（不再每 6 小时无效重试） |
+| `extension/content.js` | 解析器：数字口径（万/亿/千分位/破折号）+ 标签抽取 + 7 个平台适配器 |
+| `extension/popup.*` | 填密钥、选平台、立即采集、显示上次结果 |
+| `scripts/pack-extension.mjs` | 零依赖打包 zip（stored 模式，手写 zip 结构）+ SHA256 |
+
+**服务端配套**：`/api/insights/ingest` 增加 CORS（只放开这一个接口、明确不允许 Cookie、鉴权只认 Bearer），
+采集端从扩展的 `chrome-extension://` 源跨域 POST 才走得通。
+
+**站点侧**：数据看板「授权账号」面板里直接给出三步（装扩展 → 粘密钥 → 立即采集）+ 下载按钮
+（`public/downloads/visionqa-insight-extension-1.0.0.zip`，33 KB）；帮助中心新增一篇 `#/help/insights`。
+
+**验证**：
+
+- `test/insight-adapters.test.mjs`（7 条）：用 `node:vm` 在 `content.js` 上跑夹具 HTML —— 数字口径、标签两种书写顺序、抖音/小红书/B站各读两条、陌生域名明确返回 `UNSUPPORTED_HOST`，外加一条反证；
+- `test/extension-manifest.test.mjs`（5 条）：manifest 权限最小集、引用文件都在、7 个适配器齐全、下载包与 SHA256 一致；
+- `test/insights.test.mjs` 增 1 条：`OPTIONS` 预检 204 + 头齐 + 别的接口不吃跨域；
+- `npm test` **2403 / 2403**、`tsc -b` 0、`oxlint` 0 error。
+
+**必须如实说明的边界**：适配器是按页面结构的 heuristics，**没有在任何真实账号上跑过全平台**；
+平台一改版就会读不到（结果是 0 条 + 明确提示，不会静默上报错数）。第一次上真机建议先在抖音验证一遍再开自动采集。

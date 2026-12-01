@@ -22,6 +22,16 @@ import {
 
 const PREFIX = '/api/insights'
 
+// 采集端是浏览器扩展（Origin 是 chrome-extension://…），POST 带 Authorization 会先发 OPTIONS 预检。
+// 这里只对 /api/insights/ingest 放开跨域，而且**不允许带 Cookie**（不带 credentials 才放行）：
+// 鉴权只认 Bearer vqi_，不认浏览器登录态，所以放开 CORS 不等于放开别人的账号。
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'authorization, content-type',
+  'Access-Control-Max-Age': '600',
+}
+
 function fail(res, error) {
   const status = Number(error?.status) || 500
   if (status >= 500) console.error('[insights] ' + String(error?.stack || error))
@@ -44,6 +54,12 @@ export function createInsightsRouter() {
       try {
         // 采集上报：只认 collectKey，不认登录态（采集端可能跑在用户浏览器扩展里）
         if (segments[0] === 'ingest') {
+          for (const [name, value] of Object.entries(CORS_HEADERS)) res.setHeader?.(name, value)
+          if (req.method === 'OPTIONS') {
+            res.writeHead(204, CORS_HEADERS)
+            res.end()
+            return true
+          }
           if (req.method !== 'POST') {
             res.setHeader?.('Allow', 'POST')
             sendJson(res, 405, { ok: false, code: 'INSIGHT_METHOD', error: '上报只接受 POST' })
@@ -61,6 +77,7 @@ export function createInsightsRouter() {
             followers: body?.followers,
             posts: body?.posts,
           })
+          for (const [name, value] of Object.entries(CORS_HEADERS)) res.setHeader?.(name, value)
           sendJson(res, 200, { ok: true, ...result })
           return true
         }

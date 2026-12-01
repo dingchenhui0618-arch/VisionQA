@@ -18,10 +18,10 @@ import {
 const ROOT = path.resolve(import.meta.dirname, '..')
 const read = (...parts) => fs.readFileSync(path.join(ROOT, ...parts), 'utf8')
 
-test('四篇都在，标题、摘要与更新时间都不是占位', () => {
-  // r345：多了「下载复刻执行器」这一篇（用户要求下载页把 SmartScreen 那两次写清）
-  assert.equal(HELP_ARTICLES.length, 5)
-  assert.deepEqual([...HELP_SLUGS], ['quick-start', 'features', 'credits', 'compliance', 'executor'])
+test('每一篇都在，标题、摘要与更新时间都不是占位', () => {
+  // r345：「下载复刻执行器」；r359：数据看板「授权账号 + 采集端」
+  assert.equal(HELP_ARTICLES.length, 6)
+  assert.deepEqual([...HELP_SLUGS], ['quick-start', 'features', 'credits', 'compliance', 'executor', 'insights'])
   for (const article of HELP_ARTICLES) {
     assert.ok(article.title.length >= 6, article.slug + ' 的标题太短')
     assert.ok(article.summary.length >= 16, article.slug + ' 的摘要太短')

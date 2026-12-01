@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VisionQA 采集端</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="head">
+    <span class="dot" aria-hidden="true"></span>
+    <strong>VisionQA 采集端</strong>
+    <span id="stage" class="stage">未配置</span>
+  </header>
+
+  <section class="panel">
+    <label class="field">
+      <span>采集密钥</span>
+      <input id="key" type="password" placeholder="vqi_…（数据看板「授权账号」里生成）" autocomplete="off" spellcheck="false" />
+    </label>
+
+    <label class="field">
+      <span>平台</span>
+      <select id="platform">
+        <option value="douyin">抖音（creator.douyin.com）</option>
+        <option value="xiaohongshu">小红书（creator.xiaohongshu.com）</option>
+        <option value="bilibili">B站（member.bilibili.com）</option>
+        <option value="kuaishou">快手（cp.kuaishou.com）</option>
+        <option value="shipinhao">视频号（channels.weixin.qq.com）</option>
+        <option value="youtube">YouTube（studio.youtube.com）</option>
+        <option value="x">X（x.com）</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>服务地址</span>
+      <input id="apiBase" type="url" placeholder="https://visionqa.cn" />
+    </label>
+
+    <label class="row">
+      <input id="autoCollect" type="checkbox" />
+      <span>每 6 小时自动采集（需保持该平台已登录）</span>
+    </label>
+
+    <div class="actions">
+      <button id="save" class="btn" type="button">保存</button>
+      <button id="run" class="btn btn--primary" type="button">立即采集</button>
+    </div>
+
+    <p id="message" class="message">先把数据看板里生成的密钥粘进来。</p>
+    <p id="hint" class="hint"></p>
+  </section>
+
+  <footer class="foot">
+    <a id="openDash" href="https://visionqa.cn/#/metrics" target="_blank" rel="noreferrer">打开数据看板</a>
+    <span>只读 · 不改动平台内容</span>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>
