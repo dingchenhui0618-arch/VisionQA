@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "VisionQA 采集端（数据看板）",
   "short_name": "VisionQA",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "在你登录的平台页面上读取自己的作品与粉丝数字，按天上报到 VisionQA 数据看板；只读、不改动任何内容。",
   "permissions": [
     "storage",
@@ -12,14 +12,14 @@
   ],
   "host_permissions": [
     "https://visionqa.cn/*",
-    "https://creator.douyin.com/*",
-    "https://creator.xiaohongshu.com/*",
-    "https://member.bilibili.com/*",
-    "https://cp.kuaishou.com/*",
+    "https://*.douyin.com/*",
+    "https://*.xiaohongshu.com/*",
+    "https://*.bilibili.com/*",
+    "https://*.kuaishou.com/*",
     "https://channels.weixin.qq.com/*",
-    "https://studio.youtube.com/*",
-    "https://x.com/*",
-    "https://twitter.com/*"
+    "https://*.youtube.com/*",
+    "https://*.x.com/*",
+    "https://*.twitter.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -32,5 +32,15 @@
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
-  }
+  },
+  "optional_host_permissions": [
+    "https://*.douyin.com/*",
+    "https://*.xiaohongshu.com/*",
+    "https://*.bilibili.com/*",
+    "https://*.kuaishou.com/*",
+    "https://channels.weixin.qq.com/*",
+    "https://*.youtube.com/*",
+    "https://*.x.com/*",
+    "https://*.twitter.com/*"
+  ]
 }

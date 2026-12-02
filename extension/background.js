@@ -60,6 +60,19 @@ async function waitForLoad(tabId, timeoutMs = 20000) {
   return false
 }
 
+// r366：Chrome 的「站点访问权限」可能没给到这个域名（用户重装扩展、或站点权限被限制时会这样），
+// 这时 executeScript 报 "Cannot access contents of the page"，整次采集就废了。
+// 先自己查一遍权限，没有就明确告诉用户「点一下授权」，而不是抛一坨英文错误。
+async function ensureHostPermission(origin) {
+  const pattern = origin.replace(/\/+$/, '') + '/*'
+  try {
+    if (await chrome.permissions.contains({ origins: [pattern] })) return { ok: true, pattern }
+    return { ok: false, pattern }
+  } catch {
+    return { ok: true, pattern }
+  }
+}
+
 async function collectFromTab(tabId, platform) {
   await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] })
   const response = await chrome.tabs.sendMessage(tabId, { type: 'VQ_COLLECT', platform })
@@ -106,6 +119,13 @@ async function runCollect(reason) {
   try {
     const adapterUrl = { douyin: 'https://creator.douyin.com/creator-micro/content/manage', xiaohongshu: 'https://creator.xiaohongshu.com/publish/publish', bilibili: 'https://member.bilibili.com/platform/upload-manager/article', kuaishou: 'https://cp.kuaishou.com/profile', shipinhao: 'https://channels.weixin.qq.com/platform/post/list', youtube: 'https://studio.youtube.com', x: 'https://x.com/home' }[config.platform]
     if (!adapterUrl) throw new Error('未知平台：' + config.platform)
+    const origin = new URL(adapterUrl).origin
+    const permission = await ensureHostPermission(origin)
+    if (!permission.ok) {
+      const message = '还没授权访问 ' + origin + '：点下面的「授权访问」按钮给一次权限（Chrome 要求用户点，脚本不能自己批准）'
+      await setStatus({ ok: false, stage: 'PERMISSION', message, origin, pattern: permission.pattern })
+      return { ok: false, stage: 'PERMISSION', message, origin }
+    }
     const tab = await ensureTab(adapterUrl)
     await waitForLoad(tab.id)
     const result = await collectWithRetry(tab.id, config.platform, adapterUrl)
@@ -187,6 +207,27 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   if (message.type === 'VQ_RUN_NOW') {
     void runCollect('manual').then((result) => sendResponse(result))
+    return true
+  }
+  // 用户点「授权访问」：由扩展发起授权的必须由用户手势触发，这里只做权限请求 + 立刻重试
+  if (message.type === 'VQ_GRANT') {
+    void (async () => {
+      try {
+        const origins = message.pattern ? [message.pattern] : []
+        const granted = await chrome.permissions.request({ origins })
+        if (!granted) {
+          await setStatus({ ok: false, stage: 'PERMISSION', message: '没有拿到授权，采集需要它。再点一次「授权访问」即可。' })
+          sendResponse({ ok: false, stage: 'PERMISSION' })
+          return
+        }
+        const result = await runCollect('after-grant')
+        sendResponse(result)
+      } catch (error) {
+        const text = String((error && error.message) || error)
+        await setStatus({ ok: false, stage: 'PERMISSION', message: '授权没成功：' + text })
+        sendResponse({ ok: false, stage: 'PERMISSION', message: text })
+      }
+    })()
     return true
   }
   return undefined

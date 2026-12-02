@@ -1,1 +1,1 @@
-8170b886ca92e19abd5c27ce1515b6bc2999dbccecc23e7ff17994bd04e97db5  visionqa-insight-extension-1.0.5.zip
+8374354619632a958e21497ee26e30912044b71026201e4d559533ba0cf219f2  visionqa-insight-extension-1.0.6.zip

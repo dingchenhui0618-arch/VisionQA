@@ -24,6 +24,10 @@ function render(state) {
     if (/未登录/.test(text)) text = '请求被当成「未登录」拒绝了：如果你看到这句，说明服务端还是旧版本，刷新重试；仍然如此请联系我们'
     $('message').textContent = text
     $('message').dataset.tone = tone(status.stage)
+    // 权限没给的时候把「授权访问」这颗按钮露出来
+    const needGrant = status.stage === 'PERMISSION'
+    $('grant').hidden = !needGrant
+    if (needGrant && status.origin) $('grant').dataset.origin = status.origin
     const diag = status.diagnostics
     if (diag) {
       $('diag').textContent =
@@ -93,6 +97,19 @@ $('copyDiag').addEventListener('click', async () => {
     $('copyDiag').classList.add('completed')
   } catch {
     $('copyDiag').textContent = '复制失败：把上面那行诊断抄给我们也行'
+  }
+})
+
+$('grant').addEventListener('click', async () => {
+  const origin = $('grant').dataset.origin || ''
+  const pattern = origin ? origin.replace(/\/+$/, '') + '/*' : $('apiBase').value.trim() + '/*'
+  $('stage').textContent = '授权中…'
+  const result = await chrome.runtime.sendMessage({ type: 'VQ_GRANT', pattern })
+  const state = await chrome.runtime.sendMessage({ type: 'VQ_GET_STATE' })
+  render(state)
+  if (result && !result.ok) {
+    $('message').textContent = result.message || '授权没有完成'
+    $('message').dataset.tone = 'fail'
   }
 })
 
