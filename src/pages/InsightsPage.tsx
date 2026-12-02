@@ -3,12 +3,13 @@
 // 数据从哪来：用户在平台登录后，由本机采集端（浏览器扩展 / 本地执行器）用一次性 collectKey
 // 把数字推上来；服务端不登录任何平台、不存平台密码。采不到就是「未采集」，不填 0、不估算。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, ArrowUpRight, Download, KeyRound, Link2, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowUpRight, Download, KeyRound, Link2, Plus, RefreshCw, Table2, Trash2, X } from 'lucide-react'
 import PageHead from '../components/PageHead'
 import { useModalFocus } from '../components/useModalFocus'
 import {
   authorizeInsightAccount,
   collectInsights,
+  importInsightTable,
   createInsightAccount,
   deleteInsightAccount,
   getInsightOverview,
@@ -61,11 +62,13 @@ function AccountCard({
   onDelete,
   onAuthorize,
   onRevoke,
+  onImport,
 }: {
   account: InsightAccount
   onDelete: (account: InsightAccount) => void
   onAuthorize: (account: InsightAccount) => void
   onRevoke: (account: InsightAccount) => void
+  onImport: (account: InsightAccount) => void
 }) {
   return (
     <div className="vq-insight-account">
@@ -103,6 +106,10 @@ function AccountCard({
             清除登录态
           </button>
         ) : null}
+        <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => onImport(account)}>
+          <Table2 size={13} />
+          导入表格
+        </button>
         <button type="button" className="vq-insight-account-del" onClick={() => onDelete(account)} title="取消授权并删除这个账号的数据">
           <Trash2 size={13} />
           取消授权
@@ -246,6 +253,11 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
   const [authBusy, setAuthBusy] = useState(false)
   const [authHint, setAuthHint] = useState('')
   const [collectBusy, setCollectBusy] = useState(false)
+  // r372：表格导入（小红书这类接口有签名墙的平台，靠「复制后台表格 → 粘贴」）
+  const [importFor, setImportFor] = useState<InsightAccount | null>(null)
+  const [importText, setImportText] = useState('')
+  const [importHint, setImportHint] = useState('')
+  const [importBusy, setImportBusy] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -336,6 +348,22 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
     }
   }
 
+  const submitImport = async () => {
+    if (!importFor || importBusy || !importText.trim()) return
+    setImportBusy(true)
+    setImportHint('')
+    try {
+      const result = await importInsightTable(importFor.id, importText)
+      setImportHint('导入了 ' + result.posts + ' 条作品' + (result.skipped ? '（跳过 ' + result.skipped + ' 行）' : '') + '。')
+      setImportText('')
+      await load()
+    } catch (caught) {
+      setImportHint(caught instanceof Error ? caught.message : '表格没有导入成功')
+    } finally {
+      setImportBusy(false)
+    }
+  }
+
   const kpis = overview?.kpis
   const accounts = overview?.accounts || []
   const posts = overview?.posts || []
@@ -412,6 +440,38 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
         </section>
       ) : null}
 
+      {importFor ? (
+        <section className="vq-insight-authorize" aria-label="导入表格">
+          <div className="vq-insight-section-head">
+            <h3>导入「{importFor.nickname}」的作品表格（{importFor.platformLabel}）</h3>
+            <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => { setImportFor(null); setImportHint('') }}>
+              <X size={14} />
+            </button>
+          </div>
+          <ol className="vq-insight-steps">
+            <li>打开该平台的数据看板/内容分析页，把带「标题 / 播放 / 点赞 / 评论 / 分享 / 收藏」的那张表选中复制（或导出 CSV 后用 Excel 打开再复制）。</li>
+            <li>粘贴到下面，第一行要是表头。列名按中文认：播放量、点赞、评论、分享、收藏、发布时间都行。</li>
+            <li>点「导入并写入看板」。同一份表格重复导入不会翻倍（按「标题 + 日期」去重）。</li>
+          </ol>
+          <textarea
+            className="vq-insight-cookie"
+            value={importText}
+            onChange={(event) => setImportText(event.target.value)}
+            placeholder={'标题\t发布时间\t播放量\t点赞\t评论\t分享\t收藏\n第一条\t2026-11-30\t1.2万\t820\t96\t210\t340'}
+            rows={6}
+            spellCheck={false}
+          />
+          <div className="vq-insight-downloads">
+            <button type="button" className="vq-button vq-button--primary vq-button--sm" onClick={() => void submitImport()} disabled={importBusy || !importText.trim()}>
+              <Table2 size={14} />
+              {importBusy ? '导入中…' : '导入并写入看板'}
+            </button>
+            <span className="vq-insight-muted">数字支持 1.2万 / 3.4亿 / 千分位；「合计、总计」这类汇总行会自动跳过。</span>
+          </div>
+          {importHint ? <p className="vq-insight-muted">{importHint}</p> : null}
+        </section>
+      ) : null}
+
       {authFor ? (
         <section className="vq-insight-authorize" aria-label="接入登录态">
           <div className="vq-insight-section-head">
@@ -479,6 +539,7 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
               onDelete={(item) => void removeAccount(item)}
               onAuthorize={(item) => { setAuthFor(item); setAuthHint('') }}
               onRevoke={(item) => void clearAuth(item)}
+              onImport={(item) => { setImportFor(item); setImportHint('') }}
             />
           ))}
         </section>

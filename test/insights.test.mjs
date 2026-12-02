@@ -248,6 +248,44 @@ test('B站：archives 的 Archive/stat 解析成播放/点赞/评论/分享/收�
   assert.equal(profile.mid, '21958124')
 })
 
+test('表格导入：中文列名识别、1.2万/千分位、合计行跳过、缺列是 null', async () => {
+  const insightsMod = await import('../server/insights.mjs')
+  const table = [
+    '笔记标题\t发布时间\t播放量\t点赞\t评论\t分享\t收藏',
+    '第一条笔记\t2026-11-30 18:34\t1.2万\t820\t96\t210\t340',
+    '第二条笔记\t2026/11/29\t4,800\t260\t41\t—\t120',
+    '合计\t\t5.6万\t1,080\t137\t—\t460',
+  ].join('\n')
+  const parsed = insightsMod.parseInsightTable(table)
+  assert.equal(parsed.posts.length, 2, '合计行要被跳过')
+  assert.equal(parsed.posts[0].plays, 12000)
+  assert.equal(parsed.posts[0].likes, 820)
+  assert.equal(parsed.posts[0].collects, 340)
+  assert.equal(parsed.posts[0].publishedAt, '2026-11-30')
+  assert.equal(parsed.posts[1].plays, 4800)
+  assert.equal(parsed.posts[1].shares, null, '破折号是没采到，不是 0')
+  assert.equal(parsed.posts[1].publishedAt, '2026-11-29')
+  // 没有「播放」列：明确说读不出来，而不是给一堆 null
+  assert.equal(insightsMod.parseInsightTable('标题\t点赞\n第一条\t12').posts.length, 0)
+})
+
+test('表格导入进看板：同一份表格重复导入不会翻倍（按标题+日期去重）', async () => {
+  const created = (await call({ method: 'POST', pathname: '/api/insights/accounts', body: { platform: 'xiaohongshu', nickname: '小红书导入' } })).json()
+  const insightsMod = await import('../server/insights.mjs')
+  const table = '笔记标题\t发布时间\t播放量\t点赞\n导入笔记 A\t2026-12-01\t6,100\t540'
+  await insightsMod.importTable({ userId: user.id, accountId: created.account.id, table })
+  const overview = (await call({ pathname: '/api/insights/overview' })).json()
+  const account = overview.accounts.find((item) => item.id === created.account.id)
+  assert.equal(account.posts, 1)
+  assert.equal(account.plays, 6100)
+  // 再导一次：条数不变，数字按当天覆盖
+  await insightsMod.importTable({ userId: user.id, accountId: created.account.id, table: '笔记标题\t发布时间\t播放量\t点赞\n导入笔记 A\t2026-12-01\t6,800\t560' })
+  const after = (await call({ pathname: '/api/insights/overview' })).json()
+  const accountAfter = after.accounts.find((item) => item.id === created.account.id)
+  assert.equal(accountAfter.posts, 1, '同一份作品不能重复计入')
+  assert.equal(accountAfter.plays, 6800, '数字要按最新一次覆盖')
+})
+
 test('平台注册表：只有抖音与 B站能选，其余平台明确不支持', async () => {
   const insightsMod = await import('../server/insights.mjs')
   assert.equal(insightsMod.supportsCookieCollect('douyin'), true)

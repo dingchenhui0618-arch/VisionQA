@@ -67,6 +67,23 @@ function own(list, userId, id) {
   return list.find((item) => item.id === id && item.userId === userId) || null
 }
 
+/** 表格里的数字口径：1.2万 / 3.4亿 / 1,234 / — / 空；认不出就是 null（不拿 0 冒充） */
+export function parseCount(raw) {
+  if (raw === null || raw === undefined) return null
+  let text = String(raw).trim().replace(/\s+/g, '')
+  if (!text) return null
+  if (/^(?:—|-|--|–|暂无|未知|N\/A)$/.test(text)) return null
+  let scale = 1
+  if (/万/.test(text)) scale = 10000
+  else if (/亿/.test(text)) scale = 100000000
+  text = text.replace(/万|亿|次|播放|点赞|评论|分享|转发|收藏|粉丝/g, '').replace(/[，,]/g, '').replace(/\+$/, '')
+  const match = text.match(/-?\d+(?:\.\d+)?/)
+  if (!match) return null
+  const value = Number(match[0])
+  if (!Number.isFinite(value) || value < 0) return null
+  return Math.round(value * scale)
+}
+
 const num = (value) => {
   if (value === null || value === undefined || value === '') return null
   const n = Number(value)
@@ -258,7 +275,7 @@ export async function createPost({ userId, accountId, title = '', url = '', publ
  * 采集端一次上报：账号级粉丝 + 若干作品的当日数字。
  * day 缺省为今天；同一天重复上报是覆盖（采集端可以一天推多次，最后一次为准）。
  */
-export async function ingest({ account, day = todayKey(), followers = null, posts = [], now = Date.now() }) {
+export async function ingest({ account, day = todayKey(), followers = null, posts = [], now = Date.now(), reusePostId = '' }) {
   if (!account) throw fail(401, 'INSIGHT_KEY', '采集密钥无效')
   const store = await load()
   const userId = account.userId
@@ -269,7 +286,8 @@ export async function ingest({ account, day = todayKey(), followers = null, post
   for (const item of Array.isArray(posts) ? posts : []) {
     const link = String(item?.url || '').trim().slice(0, 500)
     const title = String(item?.title || '').trim().slice(0, 120)
-    let post = link ? store.posts.find((p) => p.userId === userId && p.url === link) : null
+    let post = reusePostId ? store.posts.find((p) => p.id === reusePostId) : null
+    if (!post) post = link ? store.posts.find((p) => p.userId === userId && p.url === link) : null
     if (!post) {
       post = {
         id: 'post_' + randomUUID().slice(0, 8),
@@ -614,6 +632,128 @@ export async function fetchBilibiliWorks({ cookie, userAgent = '', fetchImpl = g
   const posts = bilibiliPostsFromPayload(archivesText)
   const profile = bilibiliProfileFromPayload(navText, statText)
   return { posts, followers: profile.followers, nickname: profile.nickname, fetchedAt: now, pages: 1 }
+}
+
+
+// ---------- 表格导入（r372）：平台无关的最后一条路 ----------
+// 小红书那类「接口要 x-s 签名」的平台，服务端直连是墙；但它们的后台数据页一定能看、能复制。
+// 于是做一个通用入口：用户从数据页全选复制（或导出 CSV 用 Excel 打开再复制），粘进来即可。
+// 列名按中文别识别（播放/播放量/观看/阅读…），数字支持 1.2万 / 3.4亿 / 千分位；「合计」行自动跳过。
+
+const COLUMN_ALIASES = {
+  title: ['标题', '作品', '作品名称', '笔记', '笔记标题', '内容', '视频标题', '稿件', '稿件标题', 'name', 'title'],
+  publishedAt: ['发布时间', '发布日期', '创建时间', '时间', '日期', '发布日', 'publish_time', 'date'],
+  plays: ['播放', '播放量', '观看', '观看量', '浏览量', '阅读', '阅读量', '曝光', '曝光量', 'views', 'play'],
+  likes: ['点赞', '点赞量', '赞', '喜欢', 'likes', 'like'],
+  comments: ['评论', '评论量', '留言', '回复', 'comments', 'comment'],
+  shares: ['分享', '分享量', '转发', '转发量', 'shares', 'share'],
+  collects: ['收藏', '收藏量', '搜藏', 'saves', 'collect'],
+}
+
+function splitTableLine(line, delimiter) {
+  const cells = []
+  let current = ''
+  let quoted = false
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index]
+    if (char === '"') {
+      if (quoted && line[index + 1] === '"') { current += '"'; index += 1 }
+      else quoted = !quoted
+      continue
+    }
+    if (char === delimiter && !quoted) { cells.push(current); current = ''; continue }
+    current += char
+  }
+  cells.push(current)
+  return cells.map((cell) => cell.trim())
+}
+
+/** 纯函数：把粘贴进来的表格文本解析成 posts（列名认中文别名，缺列就是 null） */
+export function parseInsightTable(text) {
+  const raw = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  const lines = raw.split('\n').filter((line) => line.trim())
+  if (lines.length < 2) return { posts: [], columns: {}, skipped: lines.length }
+  const delimiter = lines[0].includes('\t') ? '\t' : (lines[0].includes(',') ? ',' : '\t')
+  const header = splitTableLine(lines[0], delimiter)
+  const columns = {}
+  for (const [field, aliases] of Object.entries(COLUMN_ALIASES)) {
+    const index = header.findIndex((cell) => aliases.some((alias) => cell.includes(alias)))
+    if (index >= 0) columns[field] = index
+  }
+  if (columns.title === undefined || columns.plays === undefined) return { posts: [], columns, skipped: lines.length }
+  const posts = []
+  for (const line of lines.slice(1)) {
+    if (/^合计|^总计|^全部|^汇总/.test(line.trim())) continue
+    const cells = splitTableLine(line, delimiter)
+    const title = String(cells[columns.title] || '').replace(/\s+/g, ' ').trim().slice(0, 100)
+    if (!title) continue
+    const pick = (field) => {
+      const index = columns[field]
+      if (index === undefined) return null
+      return parseCount(cells[index])
+    }
+    posts.push({
+      // 导入的行没有作品链接：用「标题+日期」的稳定键去重，url 留空（页面显示「导入」而不是链接）
+      url: '',
+      title,
+      publishedAt: columns.publishedAt === undefined ? '' : normalizeTableDate(cells[columns.publishedAt]),
+      plays: pick('plays'),
+      likes: pick('likes'),
+      comments: pick('comments'),
+      shares: pick('shares'),
+      collects: pick('collects'),
+    })
+  }
+  return { posts, columns, skipped: lines.length - posts.length - 1 }
+}
+
+function normalizeTableDate(value) {
+  const text = String(value || '').trim()
+  const full = text.match(/\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/)
+  if (full) return full[0].replace(/[/.]/g, '-')
+  const short = text.match(/\d{2}[-/.]\d{1,2}[-/.]\d{1,2}/)
+  if (short) {
+    const [yy, mm, dd] = short[0].split(/[-/.]/)
+    return '20' + yy + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0')
+  }
+  return ''
+}
+
+/** 把粘贴的表格写进看板：按「标题+日期」去重，已有的更新当天数字 */
+export async function importTable({ userId, accountId, table, day, now = Date.now() } = {}) {
+  const store = await load()
+  const account = own(store.accounts, userId, accountId)
+  if (!account) throw fail(404, 'INSIGHT_ACCOUNT', '没有这个账号')
+  const parsed = parseInsightTable(table)
+  if (!parsed.posts.length) throw fail(400, 'INSIGHT_TABLE', '没读出作品：至少要有一列「标题」和一列「播放」，并且带表头')
+  const targetDay = String(day || todayKey())
+  for (const item of parsed.posts) {
+    const key = String(item.title) + '|' + String(item.publishedAt || '')
+    let post = store.posts.find((candidate) => candidate.userId === userId && candidate.accountId === account.id && (candidate.importKey === key))
+    if (!post) {
+      post = {
+        id: 'post_' + randomUUID().slice(0, 8),
+        userId,
+        accountId: account.id,
+        platform: account.platform,
+        platformLabel: account.platformLabel,
+        title: item.title,
+        url: '',
+        cover: '',
+        publishedAt: item.publishedAt || '',
+        importKey: key,
+        imported: true,
+        createdAt: now,
+      }
+      store.posts = [post, ...store.posts]
+    }
+    await ingest({ account, day: targetDay, followers: null, posts: [{ ...item, url: post.url }], now, reusePostId: post.id })
+  }
+  account.status = 'authorized'
+  account.lastIngestAt = now
+  account.lastCollect = { at: now, ok: true, posts: parsed.posts.length, message: '表格导入' }
+  await persist(store)
+  return { ok: true, posts: parsed.posts.length, columns: parsed.columns, skipped: parsed.skipped }
 }
 
 /** 列出所有接通了登录态的账号所属用户（给定时采集用；只回 userId，不带任何凭据） */

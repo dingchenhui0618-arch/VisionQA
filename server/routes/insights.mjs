@@ -134,6 +134,13 @@ export function createInsightsRouter() {
             sendJson(res, 200, result)
             return true
           }
+          // 表格导入（r372）：服务端登录态读不了的平台，用「复制后台表格 → 粘贴」这条路
+          if (segments.length === 3 && segments[2] === 'import' && req.method === 'POST') {
+            const body = await readBody(req)
+            const { importTable } = await import('../insights.mjs')
+            sendJson(res, 200, await importTable({ userId: user.id, accountId: segments[1], table: body?.table, day: body?.day }))
+            return true
+          }
           // 清除登录态（用户随时可撤）
           if (segments.length === 3 && segments[2] === 'auth' && req.method === 'DELETE') {
             const { revokeCookie } = await import('../insights.mjs')
