@@ -19,8 +19,16 @@ test('manifest：MV3、权限最小集、7 个平台 + 服务域名都在 host �
   assert.deepEqual(manifest.permissions, ['storage', 'alarms', 'tabs', 'scripting'])
   assert.equal(manifest.background.service_worker, 'background.js')
   const hosts = manifest.host_permissions.join(' ')
+  // r366：host 改成了通配（*.douyin.com 覆盖 creator.douyin.com），这里按「域名被覆盖」判断，
+  // 既允许精确写、也允许通配写，但必须真的覆盖到这些平台的创作后台。
+  const covered = (host) => {
+    const bare = host.replace(/^https:\/\//, '')
+    if (hosts.includes(bare)) return true
+    const apex = bare.split('.').slice(1).join('.')
+    return hosts.includes('https://*.' + apex + '/*')
+  }
   for (const host of ['visionqa.cn', 'creator.douyin.com', 'creator.xiaohongshu.com', 'member.bilibili.com', 'cp.kuaishou.com', 'channels.weixin.qq.com', 'studio.youtube.com', 'x.com']) {
-    assert.ok(hosts.includes(host), '缺少 host 权限：' + host)
+    assert.ok(covered(host), '缺少 host 权限：' + host)
   }
   // 别顺手把 <all_urls> 加进来：扩展能碰的页面越少越好
   assert.equal(hosts.includes('<all_urls>'), false)
