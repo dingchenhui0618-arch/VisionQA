@@ -269,6 +269,25 @@ test('表格导入：中文列名识别、1.2万/千分位、合计行跳过、�
   assert.equal(insightsMod.parseInsightTable('标题\t点赞\n第一条\t12').posts.length, 0)
 })
 
+test('小红书「数据看板 → 笔记数据」那张表：曝光≠观看、标题里带「发布于」也能拆出来', async () => {
+  const insightsMod = await import('../server/insights.mjs')
+  // 2026-12-02 从用户账号上真实复制的表头与前两行
+  const table = [
+    '笔记基础信息\t曝光\t观看\t封面点击率\t点赞\t评论\t收藏\t涨粉\t分享\t人均观看时长\t弹幕\t操作',
+    '9s视频皆由ai生成 发布于2026-11-30 18:34\t6389\t1620\t14.30%\t48\t13\t44\t12\t8\t10s\t0\t分析详情',
+    '18 秒珠宝片，一个镜头都没拍 发布于2026-11-12 20:10\t1170\t187\t12.70%\t3\t1\t2\t1\t1\t10s\t0\t分析详情',
+  ].join('\n')
+  const parsed = insightsMod.parseInsightTable(table)
+  assert.equal(parsed.posts.length, 2)
+  assert.equal(parsed.posts[0].title, '9s视频皆由ai生成', '「发布于…」不能留在标题里')
+  assert.equal(parsed.posts[0].publishedAt, '2026-11-30')
+  assert.equal(parsed.posts[0].plays, 1620, '播放要取「观看」，不是「曝光」6389')
+  assert.equal(parsed.posts[0].likes, 48)
+  assert.equal(parsed.posts[0].collects, 44)
+  assert.equal(parsed.posts[0].shares, 8)
+  assert.equal(parsed.posts[1].plays, 187)
+})
+
 test('表格导入进看板：同一份表格重复导入不会翻倍（按标题+日期去重）', async () => {
   const created = (await call({ method: 'POST', pathname: '/api/insights/accounts', body: { platform: 'xiaohongshu', nickname: '小红书导入' } })).json()
   const insightsMod = await import('../server/insights.mjs')

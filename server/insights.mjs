@@ -646,14 +646,15 @@ export async function fetchBilibiliWorks({ cookie, userAgent = '', fetchImpl = g
 // 于是做一个通用入口：用户从数据页全选复制（或导出 CSV 用 Excel 打开再复制），粘进来即可。
 // 列名按中文别识别（播放/播放量/观看/阅读…），数字支持 1.2万 / 3.4亿 / 千分位；「合计」行自动跳过。
 
+// 别名按优先级排列：小红书那张表里「曝光」和「观看」同时存在，播放要取「观看」而不是曝光。
 const COLUMN_ALIASES = {
-  title: ['标题', '作品', '作品名称', '笔记', '笔记标题', '内容', '视频标题', '稿件', '稿件标题', 'name', 'title'],
-  publishedAt: ['发布时间', '发布日期', '创建时间', '时间', '日期', '发布日', 'publish_time', 'date'],
-  plays: ['播放', '播放量', '观看', '观看量', '浏览量', '阅读', '阅读量', '曝光', '曝光量', 'views', 'play'],
-  likes: ['点赞', '点赞量', '赞', '喜欢', 'likes', 'like'],
-  comments: ['评论', '评论量', '留言', '回复', 'comments', 'comment'],
-  shares: ['分享', '分享量', '转发', '转发量', 'shares', 'share'],
-  collects: ['收藏', '收藏量', '搜藏', 'saves', 'collect'],
+  title: ['笔记基础信息', '标题', '笔记标题', '作品名称', '视频标题', '稿件标题', '作品', '笔记', '内容'],
+  publishedAt: ['发布时间', '发布日期', '创建时间', '发布日', '时间', '日期'],
+  plays: ['观看量', '观看', '播放量', '播放', '浏览量', '阅读量', '阅读', '曝光量', '曝光'],
+  likes: ['点赞量', '点赞', '赞', '喜欢'],
+  comments: ['评论量', '评论', '留言', '回复'],
+  shares: ['分享量', '分享', '转发量', '转发'],
+  collects: ['收藏量', '收藏', '搜藏'],
 }
 
 function splitTableLine(line, delimiter) {
@@ -683,15 +684,21 @@ export function parseInsightTable(text) {
   const header = splitTableLine(lines[0], delimiter)
   const columns = {}
   for (const [field, aliases] of Object.entries(COLUMN_ALIASES)) {
-    const index = header.findIndex((cell) => aliases.some((alias) => cell.includes(alias)))
-    if (index >= 0) columns[field] = index
+    // 按别名的优先级挑列：先找优先级最高的那个别名，找不到再降级
+    for (const alias of aliases) {
+      const index = header.findIndex((cell) => cell.includes(alias))
+      if (index >= 0) { columns[field] = index; break }
+    }
   }
   if (columns.title === undefined || columns.plays === undefined) return { posts: [], columns, skipped: lines.length }
   const posts = []
   for (const line of lines.slice(1)) {
     if (/^合计|^总计|^全部|^汇总/.test(line.trim())) continue
     const cells = splitTableLine(line, delimiter)
-    const title = String(cells[columns.title] || '').replace(/\s+/g, ' ').trim().slice(0, 100)
+    // 小红书这类表格把「标题 + 发布于 2026-11-30 18:34」塞在同一格：拆成标题与发布日期
+    const titleCell = String(cells[columns.title] || '').replace(/\s+/g, ' ').trim()
+    const publishedInTitle = titleCell.match(/发布于\s*(\d{4}-\d{1,2}-\d{1,2})/)
+    const title = titleCell.replace(/发布于.*$/, '').trim().slice(0, 100)
     if (!title) continue
     const pick = (field) => {
       const index = columns[field]
@@ -702,7 +709,9 @@ export function parseInsightTable(text) {
       // 导入的行没有作品链接：用「标题+日期」的稳定键去重，url 留空（页面显示「导入」而不是链接）
       url: '',
       title,
-      publishedAt: columns.publishedAt === undefined ? '' : normalizeTableDate(cells[columns.publishedAt]),
+      publishedAt: columns.publishedAt !== undefined
+        ? normalizeTableDate(cells[columns.publishedAt])
+        : (publishedInTitle ? normalizeTableDate(publishedInTitle[1]) : ''),
       plays: pick('plays'),
       likes: pick('likes'),
       comments: pick('comments'),
