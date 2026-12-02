@@ -27,7 +27,7 @@ function render(state) {
     const diag = status.diagnostics
     if (diag) {
       $('diag').textContent =
-        '诊断：' + ({ rows: '列表行', loose: '作品链接兜底', columns: '按列' }[diag.mode] || diag.mode) +
+        '诊断：' + ({ api: '平台接口', rows: '列表行', loose: '作品链接兜底', columns: '按列' }[diag.mode] || diag.mode) +
         ' · 读到 ' + diag.rows + ' 行 · 保留 ' + diag.kept + ' 条 · 丢弃 ' + diag.dropped + ' 条' +
         ' · 粉丝 ' + (diag.followers === null || diag.followers === undefined ? '未读到' : diag.followers) +
         (diag.sample ? ' · 样本已记录（点复制诊断给我们）' : '')

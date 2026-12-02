@@ -140,7 +140,7 @@ function makeAttrPage(rows) {
   }
 }
 
-function run(hostname, adapterKey, page, pathname) {
+async function run(hostname, adapterKey, page, pathname) {
   const path = pathname || LIST_PATHS[hostname] || '/x'
   const sandbox = {
     self: {},
@@ -152,10 +152,10 @@ function run(hostname, adapterKey, page, pathname) {
   }
   vm.createContext(sandbox)
   vm.runInContext(SOURCE, sandbox)
-  return sandbox.self.VQFinders.collect(adapterKey)
+  return await sandbox.self.VQFinders.collect(adapterKey)
 }
 
-test('数字口径：万 / 亿 / 千分位 / 破折号 / 带单位后缀', () => {
+test('数字口径：万 / 亿 / 千分位 / 破折号 / 带单位后缀', async () => {
   const finders = loader('creator.douyin.com', 'https://creator.douyin.com/x')
   assert.equal(finders.parseCount('1.2万'), 12000)
   assert.equal(finders.parseCount('1,234'), 1234)
@@ -166,7 +166,7 @@ test('数字口径：万 / 亿 / 千分位 / 破折号 / 带单位后缀', () =>
   assert.equal(finders.parseCount(''), null)
 })
 
-test('标签抽取：播放/点赞/评论/分享/收藏，两种书写顺序都认', () => {
+test('标签抽取：播放/点赞/评论/分享/收藏，两种书写顺序都认', async () => {
   const finders = loader('creator.douyin.com', 'https://creator.douyin.com/x')
   const m1 = finders.metricsFromText('播放 1,234  点赞 56  评论 12  分享 3  收藏 9')
   // 对象是在 vm 里造的，跨 realm 不能比引用，逐字段断言
@@ -183,12 +183,12 @@ test('标签抽取：播放/点赞/评论/分享/收藏，两种书写顺序都�
   assert.equal(finders.fansFromText('粉丝 18.6万'), 186000)
 })
 
-test('抖音：作品管理页读出两条作品与粉丝', () => {
+test('抖音：作品管理页读出两条作品与粉丝', async () => {
   const rows = [
     makeRow({ text: '第一条 15 秒复刻 播放 1.2万 点赞 820 评论 96 分享 210 收藏 340 2026-11-29', href: 'https://www.douyin.com/video/7001', title: '15 秒复刻', date: '2026-11-29' }),
     makeRow({ text: '第二条 竖版海报 播放 4,800 点赞 260 评论 41 分享 66 收藏 120 2026-11-28', href: 'https://www.douyin.com/video/7002', title: '竖版海报', date: '2026-11-28' }),
   ]
-  const result = run('creator.douyin.com', 'douyin', makePage({ rows, headerText: '粉丝 18.6万' }))
+  const result = await run('creator.douyin.com', 'douyin', makePage({ rows, headerText: '粉丝 18.6万' }))
   assert.equal(result.ok, true)
   assert.equal(result.platform, 'douyin')
   assert.equal(result.followers, 186000)
@@ -199,49 +199,49 @@ test('抖音：作品管理页读出两条作品与粉丝', () => {
   assert.equal(result.posts[0].publishedAt, '2026-11-29')
 })
 
-test('小红书：笔记页读出收藏与点赞，链接带 /explore/', () => {
+test('小红书：笔记页读出收藏与点赞，链接带 /explore/', async () => {
   const rows = [
     makeRow({ text: 'IP 设定板 播放 6,100 点赞 540 评论 88 分享 120 收藏 420 2026-11-30', href: 'https://www.xiaohongshu.com/explore/9001', title: 'IP 设定板', date: '2026-11-30' }),
   ]
-  const result = run('creator.xiaohongshu.com', 'xiaohongshu', makePage({ rows, headerText: '粉丝 5,310' }))
+  const result = await run('creator.xiaohongshu.com', 'xiaohongshu', makePage({ rows, headerText: '粉丝 5,310' }))
   assert.equal(result.posts.length, 1)
   assert.equal(result.posts[0].collects, 420)
   assert.equal(result.followers, 5310)
   assert.equal(result.posts[0].url, 'https://www.xiaohongshu.com/explore/9001')
 })
 
-test('B站：稿件页读 BV 链接', () => {
+test('B站：稿件页读 BV 链接', async () => {
   const rows = [makeRow({ text: 'BV1xx411c7mD 播放 3.4万 点赞 1,200 评论 88 分享 30 收藏 210 2026-11-27', href: 'https://www.bilibili.com/video/BV1xx411c7mD', title: '稿件一', date: '2026-11-27' })]
-  const result = run('member.bilibili.com', 'bilibili', makePage({ rows, headerText: '粉丝 12,863' }))
+  const result = await run('member.bilibili.com', 'bilibili', makePage({ rows, headerText: '粉丝 12,863' }))
   assert.equal(result.posts.length, 1)
   assert.equal(result.posts[0].plays, 34000)
   assert.match(result.posts[0].url, /BV1xx411c7mD/)
 })
 
-test('不在支持的域名上：明确说 UNSUPPORTED_HOST，不瞎上报', () => {
-  const result = run('example.com', 'douyin', makePage({ rows: [] }))
+test('不在支持的域名上：明确说 UNSUPPORTED_HOST，不瞎上报', async () => {
+  const result = await run('example.com', 'douyin', makePage({ rows: [] }))
   assert.equal(result.ok, false)
   assert.equal(result.reason, 'UNSUPPORTED_HOST')
   assert.equal(result.posts.length, 0)
 })
 
-test('停在错的页面（通知页）：明确说 WRONG_PAGE 并给出该去哪里，不硬读成 0 条', () => {
-  const result = run('creator.douyin.com', 'douyin', makePage({ rows: [], headerText: '' }), '/creator-micro/message')
+test('停在错的页面（通知页）：明确说 WRONG_PAGE 并给出该去哪里，不硬读成 0 条', async () => {
+  const result = await run('creator.douyin.com', 'douyin', makePage({ rows: [], headerText: '' }), '/creator-micro/message')
   assert.equal(result.ok, false)
   assert.equal(result.reason, 'WRONG_PAGE')
   assert.equal(result.openUrl, 'https://creator.douyin.com/creator-micro/content/manage')
   assert.equal(result.posts.length, 0)
 })
 
-test('诊断：读到几行、留了几条，页面上没作品与选择器没命中能区分开', () => {
+test('诊断：读到几行、留了几条，页面上没作品与选择器没命中能区分开', async () => {
   const rows = [makeRow({ text: '第一条 播放 1.2万 点赞 820 2026-11-29', href: 'https://www.douyin.com/video/7001', title: '第一条', date: '2026-11-29' })]
-  const result = run('creator.douyin.com', 'douyin', makePage({ rows, headerText: '粉丝 1.8万' }))
+  const result = await run('creator.douyin.com', 'douyin', makePage({ rows, headerText: '粉丝 1.8万' }))
   assert.equal(result.diagnostics.rows, 1)
   assert.equal(result.diagnostics.kept, 1)
   assert.equal(result.diagnostics.dropped, 0)
 })
 
-test('侧栏「首页」这类 li 不算作品行：跳过导航、换到下一条选择器', () => {
+test('侧栏「首页」这类 li 不算作品行：跳过导航、换到下一条选择器', async () => {
   // r363 真机样本：rows 命中的 5 条其实是左侧导航（text="首页"）
   const navItems = ['首页', '内容管理', '数据中心', '收入变现', '创作服务'].map((text) => ({
     tagName: 'LI',
@@ -274,13 +274,13 @@ test('侧栏「首页」这类 li 不算作品行：跳过导航、换到下一�
       return []
     },
   }
-  const result = run('creator.douyin.com', 'douyin', page)
+  const result = await run('creator.douyin.com', 'douyin', page)
   assert.equal(result.posts.length, 1, '侧栏 5 条不能被当成 5 条作品')
   assert.equal(result.posts[0].plays, 12000)
   assert.equal(result.diagnostics.sample, null, '解析成功就不该有失败样本')
 })
 
-test('图标列（标签只在 title 属性里）：也能读播放/点赞/评论，并靠 data-item-id 拼出链接', () => {
+test('图标列（标签只在 title 属性里）：也能读播放/点赞/评论，并靠 data-item-id 拼出链接', async () => {
   const rows = [
     makeAttrRow({
       title: '15 秒复刻',
@@ -295,7 +295,7 @@ test('图标列（标签只在 title 属性里）：也能读播放/点赞/评�
       ],
     }),
   ]
-  const result = run('creator.douyin.com', 'douyin', makeAttrPage(rows))
+  const result = await run('creator.douyin.com', 'douyin', makeAttrPage(rows))
   assert.equal(result.posts.length, 1)
   assert.equal(result.posts[0].plays, 12000)
   assert.equal(result.posts[0].likes, 820)
@@ -305,23 +305,23 @@ test('图标列（标签只在 title 属性里）：也能读播放/点赞/评�
   assert.equal(result.posts[0].url, 'https://www.douyin.com/video/7123456789012345678')
 })
 
-test('解析不出来时回传样本：写清第一行的标签/文字/数字，供下一轮调适配器', () => {
+test('解析不出来时回传样本：写清第一行的标签/文字/数字，供下一轮调适配器', async () => {
   const rows = [
     makeAttrRow({ title: '', date: '', itemId: '', numbers: [{ value: '1', label: undefined }] }),
   ]
-  const result = run('creator.douyin.com', 'douyin', makeAttrPage(rows))
+  const result = await run('creator.douyin.com', 'douyin', makeAttrPage(rows))
   assert.equal(result.posts.length, 0)
   assert.ok(result.diagnostics.sample, '要有样本')
   assert.equal(typeof result.diagnostics.sample.text, 'string')
   assert.equal(Array.isArray(result.diagnostics.sample.numbers), true)
 })
 
-test('兜底扫描：行选择器一条都没命中，也能按作品链接把作品读出来', () => {
+test('兜底扫描：行选择器一条都没命中，也能按作品链接把作品读出来', async () => {
   const page = makeLoosePage([
     { href: 'https://www.douyin.com/video/7001', title: '15 秒复刻', text: '15 秒复刻 播放 1.2万 点赞 820 评论 96 分享 210 收藏 340 2026-11-29' },
     { href: 'https://www.douyin.com/video/7002', title: '竖版海报', text: '竖版海报 播放 4,800 点赞 260 评论 41 分享 66 收藏 120 2026-11-28' },
   ])
-  const result = run('creator.douyin.com', 'douyin', page)
+  const result = await run('creator.douyin.com', 'douyin', page)
   assert.equal(result.ok, true)
   assert.equal(result.diagnostics.mode, 'loose', '应当走兜底扫描')
   assert.equal(result.posts.length, 2)
@@ -331,15 +331,44 @@ test('兜底扫描：行选择器一条都没命中，也能按作品链接把�
   assert.equal(result.posts[1].plays, 4800)
 })
 
-test('兜底扫描也读不到：如实返回 0 条（诊断里 mode=rows，不假装成功）', () => {
+test('兜底扫描也读不到：如实返回 0 条（诊断里 mode=rows，不假装成功）', async () => {
   const page = makeLoosePage([])
-  const result = run('creator.douyin.com', 'douyin', page)
+  const result = await run('creator.douyin.com', 'douyin', page)
   assert.equal(result.ok, true)
   assert.equal(result.posts.length, 0)
   assert.equal(result.diagnostics.mode, 'rows')
 })
 
-test('反证：把「没数据」改写成 0，口径检查必须变红', () => {
+test('接口路径：work_list 的 items[].metrics 直接映射成播放/点赞/评论/分享/收藏，链接用精确的 aweme_id', async () => {
+  const finders = loader('creator.douyin.com', 'https://creator.douyin.com/creator-micro/content/manage')
+  // 真机响应形状：aweme_id 是字符串、每条出现两次（item 与 video 各一次），item_id 是会被 JS 抹平的数字
+  const item = (id, desc, time, metrics) =>
+    '{"aweme_id":"' + id + '","aweme_id":"' + id + '","item_id":' + id.slice(0, 16) + ',"description":"' + desc + '","create_time":' + time + ',"metrics":' + JSON.stringify(metrics) + '}'
+  const text =
+    '{"items":[' +
+    item('7713955308636505317', '9s视频皆由ai生成 提示词如下\\n生成一条…', 1796045180, { view_count: '281', like_count: '5', comment_count: '0', share_count: '0', favorite_count: '0' }) +
+    ',' +
+    item('7713955277585876999', '复刻 · 坚果短片\\n第二行不该进标题', 1795958780, { view_count: '3376', like_count: '120', comment_count: '8', share_count: '3', favorite_count: '11' }) +
+    '],"has_more":false}'
+  const posts = finders.douyinPostsFromPayload(text)
+  assert.equal(posts.length, 2)
+  // 两条都带同一个假 aweme_id（夹具里没区分），链接必须用它而不是被抹平的 item_id
+  assert.equal(posts[0].plays, 281)
+  assert.equal(posts[0].likes, 5)
+  assert.equal(posts[1].plays, 3376)
+  assert.equal(posts[1].collects, 11)
+  assert.equal(posts[1].title, '复刻 · 坚果短片', '标题只取第一行')
+  assert.equal(posts[0].publishedAt.length, 10, '发布日期是 YYYY-MM-DD')
+  assert.match(posts[0].url, /^https:\/\/www\.douyin\.com\/video\/7713955308636505317$/, '链接要用精确的 aweme_id，不是被抹平的 item_id')
+  assert.match(posts[1].url, /7713955277585876999$/)
+})
+
+test('反证：接口原文不是 JSON 时返回空数组（不能瞎猜数字）', async () => {
+  const finders = loader('creator.douyin.com', 'https://creator.douyin.com/x')
+  assert.equal(finders.douyinPostsFromPayload('<html>not json</html>').length, 0)
+})
+
+test('反证：把「没数据」改写成 0，口径检查必须变红', async () => {
   const finders = loader('creator.douyin.com', 'https://creator.douyin.com/x')
   const mutated = SOURCE.replace("if (/^(?:—|-|--|–|暂无|未知|N\\/A)\$/.test(text)) return null", 'if (false) return null')
   const sandbox = { self: {}, location: { hostname: 'creator.douyin.com', href: 'https://creator.douyin.com/x' }, URL, document: makePage({ rows: [] }), chrome: undefined, console }

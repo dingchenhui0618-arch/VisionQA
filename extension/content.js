@@ -360,6 +360,87 @@
     }
   }
 
+  // ---------- 接口采集器（r365） ----------
+  // 2026-12-02 实测：抖音「作品管理」页面上只有 作品/审核状态/体裁/发布日期，**没有播放点赞**；
+  // 真正的逐条数字在它自己的 JSON 接口里（页面本来就调它）：
+  //   https://creator.douyin.com/janus/douyin/creator/pc/work_list?status=0&count=20&max_cursor=0&scene=star_atlas
+  // 返回 items[].metrics = { view_count, like_count, comment_count, share_count, favorite_count }，
+  // 且 "aweme_id" 是精确的字符串 id（item_id 是数字，超过 2^53 会被 JS 抹掉，不能用）。
+  //
+  // 这条路径比解析 DOM 稳得多，平台改版也不会把数字读错；取不到就退回 DOM 解析。
+  const API_BASE = {
+    douyin: 'https://creator.douyin.com/janus/douyin/creator/pc/work_list?status=0&count=20&scene=star_atlas',
+  }
+
+  function uniqueAwemeIds(text) {
+    const ids = []
+    const pattern = /"aweme_id":"(\d+)"/g
+    let match
+    while ((match = pattern.exec(String(text || '')))) {
+      if (ids[ids.length - 1] !== match[1]) ids.push(match[1])
+    }
+    return ids
+  }
+
+  function isoDay(epochSeconds) {
+    const value = Number(epochSeconds)
+    if (!Number.isFinite(value) || value <= 0) return ''
+    const date = new Date(value * 1000)
+    const y = date.getFullYear()
+    const mo = String(date.getMonth() + 1).padStart(2, '0')
+    const d = String(date.getDate()).padStart(2, '0')
+    return y + '-' + mo + '-' + d
+  }
+
+  // 纯函数：喂接口原文（测试直接用它），产出 posts
+  function douyinPostsFromPayload(text) {
+    let json
+    try { json = JSON.parse(text) } catch { return [] }
+    const items = Array.isArray(json.items) ? json.items : []
+    const ids = uniqueAwemeIds(text)
+    const posts = []
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index] || {}
+      const metrics = item.metrics || {}
+      const id = ids[index] || ''
+      const title = String(item.description || '').split('\n')[0].replace(/\s+/g, ' ').trim().slice(0, 100)
+      if (!id || !title) continue
+      posts.push({
+        url: 'https://www.douyin.com/video/' + id,
+        title: title,
+        publishedAt: isoDay(item.create_time),
+        plays: parseCount(metrics.view_count),
+        likes: parseCount(metrics.like_count),
+        comments: parseCount(metrics.comment_count),
+        shares: parseCount(metrics.share_count),
+        collects: parseCount(metrics.favorite_count),
+      })
+    }
+    return posts
+  }
+
+  async function collectDouyinByApi() {
+    let cursor = 0
+    let posts = []
+    let pages = 0
+    while (pages < 4) {
+      const url = API_BASE.douyin + '&max_cursor=' + encodeURIComponent(String(cursor))
+      const res = await fetch(url, { credentials: 'include' })
+      if (!res.ok) throw new Error('接口返回 HTTP ' + res.status)
+      const text = await res.text()
+      const page = douyinPostsFromPayload(text)
+      posts = posts.concat(page)
+      let json = {}
+      try { json = JSON.parse(text) } catch { break }
+      pages += 1
+      if (!json.has_more || !page.length) break
+      cursor = json.max_cursor
+    }
+    return { posts, followers: null }
+  }
+
+  const API_COLLECTORS = { douyin: collectDouyinByApi }
+
   // ---------- 各平台的页子与选择器 ----------
   // 都是 heuristics：平台改版就会失效。失效时采集结果会是 posts: 0，
   // 弹窗里会明确说「这个页面没读到作品」，不会静默上报空数据。
@@ -477,7 +558,7 @@
     return ADAPTERS.find((item) => item.hosts.test(host)) || null
   }
 
-  function collect(_requestedKey) {
+  async function collect(_requestedKey) {
     const adapter = adapterForHost(location.hostname)
     if (!adapter) {
       return { ok: false, reason: 'UNSUPPORTED_HOST', host: location.hostname, posts: [] }
@@ -495,6 +576,39 @@
         openUrl: adapter.openUrl,
         posts: [],
         diagnostics: { rows: 0, expected: adapter.openUrl },
+      }
+    }
+    let apiError = ''
+    // 先走平台自己的 JSON 接口（最稳）：抖音的作品列表与逐条数字都在这儿
+    const apiCollector = API_COLLECTORS[adapter.key]
+    if (apiCollector) {
+      try {
+        const viaApi = await apiCollector()
+        if (viaApi && viaApi.posts && viaApi.posts.length) {
+          return {
+            ok: true,
+            platform: adapter.key,
+            label: adapter.label,
+            host: location.hostname,
+            pageUrl: location.href,
+            pageHint: adapter.pageHint,
+            openUrl: adapter.openUrl,
+            followers: viaApi.followers ?? null,
+            posts: viaApi.posts,
+            diagnostics: {
+              mode: 'api',
+              rows: viaApi.posts.length,
+              kept: viaApi.posts.length,
+              dropped: 0,
+              followers: viaApi.followers ?? null,
+              source: 'work_list',
+            },
+            finishedAt: Date.now(),
+          }
+        }
+      } catch (error) {
+        // 接口挂了就退回 DOM，不把整次采集判死
+        apiError = String((error && error.message) || error)
       }
     }
     const result = collectGeneric(adapter)
@@ -530,23 +644,22 @@
         followers,
         sample: result.sample || null,
         source: result.source || null,
+        apiError: apiError || null,
         e2e: result.e2e || [],
       },
       finishedAt: Date.now(),
     }
   }
 
-  self.VQFinders = { collect, parseCount, metricsFromText, fansFromText, adapterForHost, ADAPTERS, collectGeneric, postFromRow }
+  self.VQFinders = { collect, parseCount, metricsFromText, fansFromText, adapterForHost, ADAPTERS, collectGeneric, postFromRow, douyinPostsFromPayload, uniqueAwemeIds }
 
   // content script 被 message 唤醒时执行一次采集，把结果回给 background / popup
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (!message || message.type !== 'VQ_COLLECT') return undefined
-      try {
-        sendResponse(collect(message.platform))
-      } catch (error) {
-        sendResponse({ ok: false, reason: 'COLLECT_ERROR', error: String((error && error.message) || error), posts: [] })
-      }
+      collect(message.platform)
+        .then((result) => sendResponse(result))
+        .catch((error) => sendResponse({ ok: false, reason: 'COLLECT_ERROR', error: String((error && error.message) || error), posts: [] }))
       return true
     })
   }
