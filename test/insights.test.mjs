@@ -183,10 +183,16 @@ test('服务端采集：登录态先验证再加密落库，密文不出现在�
     has_more: false,
     max_cursor: 0,
   }).replace(/\{/g, '{"aweme_id":"7713955308636505317",')
-  const fakeFetch = async () => ({ ok: true, status: 200, text: async () => payload })
+  const profilePayload = JSON.stringify({ status_code: 0, user: { nickname: 'Dionysusding.', follower_count: 17988 }, follower_count: 17988 })
+  const fakeFetch = async (url) => ({
+    ok: true,
+    status: 200,
+    text: async () => (/user\/info/.test(String(url)) ? profilePayload : payload),
+  })
   const insightsMod = await import('../server/insights.mjs')
   const authorized = await insightsMod.authorizeByCookie({ userId: user.id, accountId: created.account.id, cookie, fetchImpl: fakeFetch })
   assert.equal(authorized.posts, 1)
+  assert.equal(authorized.followers, 17988, '粉丝数要一起读回来')
   // 落盘的是密文：明文 cookie 不许出现在 insights.json 里
   const raw = fs.readFileSync(path.join(DATA_DIR, 'insights.json'), 'utf8')
   assert.equal(raw.includes('abc123def456'), false, '明文登录态不许落盘')
@@ -204,6 +210,18 @@ test('服务端采集：登录态先验证再加密落库，密文不出现在�
   assert.equal(ok.posts, 1)
   const overview = (await call({ pathname: '/api/insights/overview' })).json()
   assert.equal(overview.kpis.posts >= 1, true)
+  // 粉丝合计也要跟着出来（之前看板这一格一直是「—」）
+  const accountView = overview.accounts.find((item) => item.id === created.account.id)
+  assert.equal(accountView.followers, 17988, '账号卡要显示粉丝总数')
+})
+
+test('粉丝口径：只认数字字段，没有就 null（不拿 0 冒充）', async () => {
+  const insightsMod = await import('../server/insights.mjs')
+  assert.equal(insightsMod.douyinFollowersFromPayload(JSON.stringify({ user: { follower_count: 120 } })), 120)
+  assert.equal(insightsMod.douyinFollowersFromPayload(JSON.stringify({ user: { nickname: 'x' } })), null)
+  assert.equal(insightsMod.douyinFollowersFromPayload('not json'), null)
+  // 反证：字段藏在更深一层也要能扫到
+  assert.equal(insightsMod.douyinFollowersFromPayload(JSON.stringify({ a: { b: { c: { follower_count: 7 } } } })), 7)
 })
 
 test('授权成功当下就入库：不需要再点一次「采集一次」也能看到数字', async () => {

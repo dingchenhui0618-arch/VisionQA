@@ -322,6 +322,8 @@ export async function ingest({ account, day = todayKey(), followers = null, post
 // 只回「有没有接通 / 什么时候验证过」；③ 用户随时可以「清除登录态」，那一刻就把密文删掉。
 
 const DOUYIN_LIST_URL = 'https://creator.douyin.com/janus/douyin/creator/pc/work_list?status=0&count=20&scene=star_atlas'
+// 粉丝总数不跟作品列表在一起：这个接口的顶层就有 follower_count（2026-12-02 实测 17988）
+const DOUYIN_PROFILE_URL = 'https://creator.douyin.com/aweme/v1/creator/user/info/'
 
 const UA_FALLBACK = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36'
 
@@ -383,6 +385,63 @@ export function douyinPostsFromPayload(text) {
   return { posts, hasMore: Boolean(json.has_more), cursor: Number(json.max_cursor) || 0 }
 }
 
+/** 纯函数：从账号信息响应里取粉丝数（顶层有 follower_count，没有就返回 null，不拿 0 冒充） */
+export function douyinFollowersFromPayload(text) {
+  let json
+  try { json = JSON.parse(text) } catch { return null }
+  const scan = (node, depth) => {
+    if (!node || typeof node !== 'object' || depth > 4) return null
+    for (const key of Object.keys(node)) {
+      const value = node[key]
+      if (/^(follower_count|fans_count|fans|followers)$/i.test(key) && typeof value === 'number' && value >= 0) return value
+      if (value && typeof value === 'object') {
+        const hit = scan(value, depth + 1)
+        if (hit !== null) return hit
+      }
+    }
+    return null
+  }
+  return scan(json, 0)
+}
+
+/** 用登录态读账号信息（粉丝 / 昵称）；失败只影响这两项，不影响作品采集 */
+export async function fetchDouyinProfile({ cookie, userAgent = '', fetchImpl = globalThis.fetch } = {}) {
+  if (!cookie) return { followers: null, nickname: '' }
+  try {
+    const response = await fetchImpl(DOUYIN_PROFILE_URL, {
+      headers: {
+        cookie,
+        'user-agent': userAgent || UA_FALLBACK,
+        referer: 'https://creator.douyin.com/creator-micro/data-center/operation',
+        accept: 'application/json, text/plain, */*',
+      },
+    })
+    if (!response.ok) return { followers: null, nickname: '' }
+    const text = await response.text()
+    return { followers: douyinFollowersFromPayload(text), nickname: douyinNicknameFromPayload(text) }
+  } catch {
+    return { followers: null, nickname: '' }
+  }
+}
+
+function douyinNicknameFromPayload(text) {
+  let json
+  try { json = JSON.parse(text) } catch { return '' }
+  const scan = (node, depth) => {
+    if (!node || typeof node !== 'object' || depth > 4) return ''
+    if (typeof node.nickname === 'string' && node.nickname.trim()) return node.nickname.trim().slice(0, 40)
+    for (const key of Object.keys(node)) {
+      const value = node[key]
+      if (value && typeof value === 'object') {
+        const hit = scan(value, depth + 1)
+        if (hit) return hit
+      }
+    }
+    return ''
+  }
+  return scan(json, 0)
+}
+
 /** 用登录态抓一页（失败抛错，错误里带 HTTP 码，方便上层区分「登录态过期」与「网络问题」） */
 export async function fetchDouyinWorkList({ cookie, userAgent = '', maxPages = 4, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
   if (!cookie) throw fail(401, 'INSIGHT_AUTH', '没有登录态')
@@ -406,7 +465,9 @@ export async function fetchDouyinWorkList({ cookie, userAgent = '', maxPages = 4
     if (!page.hasMore || !page.posts.length) break
     cursor = page.cursor
   }
-  return { posts, pages, fetchedAt: now }
+  // 粉丝与昵称单独一个接口；读不到就是 null，不影响作品
+  const profile = await fetchDouyinProfile({ cookie, userAgent, fetchImpl })
+  return { posts, pages, fetchedAt: now, followers: profile.followers, nickname: profile.nickname }
 }
 
 /** 保存登录态：先真抓一次验证，成功才加密落库（验证失败绝不存） */
@@ -433,8 +494,8 @@ export async function authorizeByCookie({ userId, accountId, cookie, userAgent =
   account.lastCollect = { at: Date.now(), ok: true, posts: probe.posts.length, message: '' }
   await persist(store)
   // 验证时读到的这一批直接入库：用户点完「保存并验证」就该看到数字，而不是还要再点一次「采集一次」
-  await ingest({ account, day: todayKey(), followers: null, posts: probe.posts, now: Date.now() })
-  return { ok: true, posts: probe.posts.length }
+  await ingest({ account, day: todayKey(), followers: probe.followers ?? null, posts: probe.posts, now: Date.now() })
+  return { ok: true, posts: probe.posts.length, followers: probe.followers ?? null }
 }
 
 /** 清掉登录态（用户点「清除」时立刻删密文，不保留任何副本） */
@@ -482,7 +543,7 @@ export async function collectByAccount({ userId, fetchImpl, now = Date.now() } =
     try {
       const cookie = openSecret(account.auth.cipher)
       const data = await fetchDouyinWorkList({ cookie, userAgent: account.auth.userAgent, fetchImpl, now })
-      await ingest({ account, day: todayKey(new Date(now)), followers: null, posts: data.posts, now })
+      await ingest({ account, day: todayKey(new Date(now)), followers: data.followers ?? null, posts: data.posts, now })
       const fresh = await load()
       const target = fresh.accounts.find((item) => item.id === account.id)
       if (target) {
