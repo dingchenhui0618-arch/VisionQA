@@ -215,6 +215,47 @@ test('服务端采集：登录态先验证再加密落库，密文不出现在�
   assert.equal(accountView.followers, 17988, '账号卡要显示粉丝总数')
 })
 
+test('B站：archives 的 Archive/stat 解析成播放/点赞/评论/分享/收藏，nav+relation 给昵称与粉丝', async () => {
+  const insightsMod = await import('../server/insights.mjs')
+  const archives = JSON.stringify({
+    code: 0,
+    data: {
+      arc_audits: [
+        {
+          Archive: { aid: 1001, bvid: 'BV1xx411c7mD', title: '第一条稿件  ', ctime: 1796045180 },
+          stat: { view: 34012, like: 1200, reply: 88, share: 30, favorite: 210 },
+        },
+      ],
+    },
+  })
+  const posts = insightsMod.bilibiliPostsFromPayload(archives)
+  assert.equal(posts.length, 1)
+  assert.equal(posts[0].url, 'https://www.bilibili.com/video/BV1xx411c7mD')
+  assert.equal(posts[0].plays, 34012)
+  assert.equal(posts[0].likes, 1200)
+  assert.equal(posts[0].comments, 88)
+  assert.equal(posts[0].shares, 30)
+  assert.equal(posts[0].collects, 210)
+  assert.equal(posts[0].publishedAt.length, 10)
+  // 0 稿件的账号：返回空数组，而不是报错
+  assert.equal(insightsMod.bilibiliPostsFromPayload(JSON.stringify({ code: 0, data: { arc_audits: null } })).length, 0)
+  const profile = insightsMod.bilibiliProfileFromPayload(
+    JSON.stringify({ code: 0, data: { mid: 21958124, uname: 'Dionysusding' } }),
+    JSON.stringify({ code: 0, data: { follower: 17988 } }),
+  )
+  assert.equal(profile.nickname, 'Dionysusding')
+  assert.equal(profile.followers, 17988)
+  assert.equal(profile.mid, '21958124')
+})
+
+test('平台注册表：只有抖音与 B站能选，其余平台明确不支持', async () => {
+  const insightsMod = await import('../server/insights.mjs')
+  assert.equal(insightsMod.supportsCookieCollect('douyin'), true)
+  assert.equal(insightsMod.supportsCookieCollect('bilibili'), true)
+  assert.equal(insightsMod.supportsCookieCollect('xiaohongshu'), false)
+  assert.equal(insightsMod.supportsCookieCollect('youtube'), false)
+})
+
 test('粉丝口径：只认数字字段，没有就 null（不拿 0 冒充）', async () => {
   const insightsMod = await import('../server/insights.mjs')
   assert.equal(insightsMod.douyinFollowersFromPayload(JSON.stringify({ user: { follower_count: 120 } })), 120)

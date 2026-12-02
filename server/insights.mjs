@@ -471,17 +471,38 @@ export async function fetchDouyinWorkList({ cookie, userAgent = '', maxPages = 4
 }
 
 /** 保存登录态：先真抓一次验证，成功才加密落库（验证失败绝不存） */
+// 平台 → 采集器（新增平台只要在这里挂一条，其余流程不动）
+export const COOKIE_COLLECTORS = {
+  douyin: {
+    looksLike: looksLikeDouyinCookie,
+    collect: (options) => fetchDouyinWorkList(options),
+    probeHint: '这不像一份抖音登录态：请复制请求头里的整段 Cookie（要包含 sessionid 之类的字段）',
+  },
+  bilibili: {
+    looksLike: looksLikeBilibiliCookie,
+    collect: (options) => fetchBilibiliWorks(options),
+    probeHint: '这不像一份 B站登录态：请复制的 Cookie 里要包含 SESSDATA',
+  },
+}
+
+/** 这个平台能不能用服务端登录态采集（页面据此只允许选已接通的那些） */
+export function supportsCookieCollect(platform) {
+  return Object.prototype.hasOwnProperty.call(COOKIE_COLLECTORS, String(platform || ''))
+}
+
 export async function authorizeByCookie({ userId, accountId, cookie, userAgent = '', fetchImpl } = {}) {
   const store = await load()
   const account = own(store.accounts, userId, accountId)
   if (!account) throw fail(404, 'INSIGHT_ACCOUNT', '没有这个账号')
-  if (!['douyin'].includes(account.platform)) throw fail(400, 'INSIGHT_PLATFORM', '这个平台还不支持服务端采集，请用浏览器扩展')
+  const collector = COOKIE_COLLECTORS[account.platform]
+  if (!collector) throw fail(400, 'INSIGHT_PLATFORM', '这个平台还不支持服务端采集（已支持的：抖音、B站）')
   const trimmed = String(cookie || '').trim()
-  if (!looksLikeDouyinCookie(trimmed)) {
-    throw fail(400, 'INSIGHT_COOKIE', '这不像一份登录态：请复制请求头里的整段 Cookie（要包含 sessionid 之类的字段）')
+  if (!collector.looksLike(trimmed)) throw fail(400, 'INSIGHT_COOKIE', collector.probeHint)
+  const probe = await collector.collect({ cookie: trimmed, userAgent, maxPages: 1, fetchImpl })
+  // B站允许 0 稿件（新号常见）：只要接口认这份登录态（nav code=0）就放行，采集时自然会有 0 条
+  if (!probe.posts.length && account.platform === 'douyin') {
+    throw fail(400, 'INSIGHT_COOKIE', '登录态能读到接口，但一条作品都没解析出来；请确认这是创作者账号、且已发布作品')
   }
-  const probe = await fetchDouyinWorkList({ cookie: trimmed, userAgent, maxPages: 1, fetchImpl })
-  if (!probe.posts.length) throw fail(400, 'INSIGHT_COOKIE', '登录态能读到接口，但一条作品都没解析出来；请确认这是创作者账号、且已发布作品')
   account.auth = {
     mode: 'cookie',
     cipher: sealSecret(trimmed),
@@ -507,6 +528,92 @@ export async function revokeCookie({ userId, accountId } = {}) {
   account.status = 'pending'
   await persist(store)
   return { ok: true }
+}
+
+
+// ---------- B站（r371） ----------
+// 2026-12-02 实测（用用户登录态）：
+//   https://api.bilibili.com/x/web-interface/nav        → { code:0, data:{ mid, uname } }
+//   https://api.bilibili.com/x/relation/stat?vmid=…     → { code:0, data:{ follower, following } }
+//   https://member.bilibili.com/x/web/archives?...      → { code:0, data:{ arc_audits:[ { Archive, stat } ] } }
+// 用户这个账号当前 0 稿件、0 粉丝，所以「有稿件的形状」是按 B站公开的 Archive/stat 结构写的，
+// 解析全程防御式：取不到就是 null，不拿 0 冒充。
+
+const BILI_NAV_URL = 'https://api.bilibili.com/x/web-interface/nav'
+const BILI_ARCHIVES_URL = 'https://member.bilibili.com/x/web/archives?status=is_pubing,pubed&pn=1&ps=20&coop=1&interactive=1'
+
+export function looksLikeBilibiliCookie(cookie) {
+  const text = String(cookie || '').trim()
+  if (!text || text.length < 20 || /\n/.test(text)) return false
+  const names = text.split(';').map((part) => part.split('=')[0].trim()).filter(Boolean)
+  return names.includes('SESSDATA')
+}
+
+/** 纯函数：把 archives 响应转成 posts（有稿件时才有内容） */
+export function bilibiliPostsFromPayload(text) {
+  let json
+  try { json = JSON.parse(text) } catch { return [] }
+  const list = (json.data && json.data.arc_audits) || []
+  const posts = []
+  for (const raw of list) {
+    const item = raw.Archive || raw
+    const stat = raw.stat || item.stat || {}
+    const bvid = String(item.bvid || raw.bvid || '')
+    const title = String(item.title || '').replace(/\s+/g, ' ').trim().slice(0, 100)
+    if (!bvid || !title) continue
+    posts.push({
+      url: 'https://www.bilibili.com/video/' + bvid,
+      title,
+      publishedAt: douyinDay(item.ctime || raw.ctime || raw.ptime || 0),
+      plays: num(stat.view),
+      likes: num(stat.like),
+      comments: num(stat.reply),
+      shares: num(stat.share),
+      collects: num(stat.favorite),
+    })
+  }
+  return posts
+}
+
+/** 纯函数：nav + relation/stat 两个响应 → { nickname, followers } */
+export function bilibiliProfileFromPayload(navText, statText) {
+  let nav = {}
+  let stat = {}
+  try { nav = JSON.parse(navText) } catch { nav = {} }
+  try { stat = JSON.parse(statText) } catch { stat = {} }
+  const data = nav.data || {}
+  const relation = stat.data || {}
+  return {
+    nickname: typeof data.uname === 'string' ? data.uname.slice(0, 40) : '',
+    followers: num(relation.follower),
+    mid: data.mid ? String(data.mid) : '',
+  }
+}
+
+export async function fetchBilibiliWorks({ cookie, userAgent = '', fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
+  if (!cookie) throw fail(401, 'INSIGHT_AUTH', '没有登录态')
+  const headers = {
+    cookie,
+    'user-agent': userAgent || UA_FALLBACK,
+    referer: 'https://member.bilibili.com/platform/upload-manager/article',
+    accept: 'application/json, text/plain, */*',
+  }
+  const navResponse = await fetchImpl(BILI_NAV_URL, { headers })
+  if (!navResponse.ok) throw fail(401, 'INSIGHT_AUTH', 'B站拒绝了这次读取（HTTP ' + navResponse.status + '）')
+  const navText = await navResponse.text()
+  const navJson = (() => { try { return JSON.parse(navText) } catch { return {} } })()
+  if (navJson.code !== 0) throw fail(401, 'INSIGHT_AUTH', 'B站说还没登录（code ' + navJson.code + '），请重新复制登录态')
+  const mid = navJson.data && navJson.data.mid
+  let statText = ''
+  if (mid) {
+    const statResponse = await fetchImpl('https://api.bilibili.com/x/relation/stat?vmid=' + encodeURIComponent(String(mid)), { headers })
+    if (statResponse.ok) statText = await statResponse.text()
+  }
+  const archivesResponse = await fetchImpl(BILI_ARCHIVES_URL, { headers })
+  const archivesText = archivesResponse.ok ? await archivesResponse.text() : ''
+  const posts = bilibiliPostsFromPayload(archivesText)
+  const profile = bilibiliProfileFromPayload(navText, statText)
+  return { posts, followers: profile.followers, nickname: profile.nickname, fetchedAt: now, pages: 1 }
 }
 
 /** 列出所有接通了登录态的账号所属用户（给定时采集用；只回 userId，不带任何凭据） */
@@ -542,7 +649,9 @@ export async function collectByAccount({ userId, fetchImpl, now = Date.now() } =
   for (const account of accounts) {
     try {
       const cookie = openSecret(account.auth.cipher)
-      const data = await fetchDouyinWorkList({ cookie, userAgent: account.auth.userAgent, fetchImpl, now })
+      const collector = COOKIE_COLLECTORS[account.platform]
+      if (!collector) throw fail(400, 'INSIGHT_PLATFORM', '这个平台还不支持服务端采集')
+      const data = await collector.collect({ cookie, userAgent: account.auth.userAgent, fetchImpl, now, maxPages: 4 })
       await ingest({ account, day: todayKey(new Date(now)), followers: data.followers ?? null, posts: data.posts, now })
       const fresh = await load()
       const target = fresh.accounts.find((item) => item.id === account.id)

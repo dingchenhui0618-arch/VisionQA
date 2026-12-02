@@ -373,7 +373,9 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
               <span className="vq-insight-label">平台</span>
               <select value={platform} onChange={(event) => setPlatform(event.target.value as InsightPlatform)}>
                 {INSIGHT_PLATFORM_OPTIONS.map((item) => (
-                  <option key={item.value} value={item.value}>{item.label}</option>
+                  <option key={item.value} value={item.value} disabled={!item.ready}>
+                    {item.label}{item.ready ? '' : '（暂未接通）'}
+                  </option>
                 ))}
               </select>
             </label>
@@ -420,8 +422,8 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
           </div>
           <ol className="vq-insight-steps">
             <li>在浏览器里登录 {authFor.platformLabel} 创作中心，按 F12 打开开发者工具 → Network 面板。</li>
-            <li>刷新页面，点任意一个 creator.douyin.com 的请求，在请求头里找到 <code>Cookie:</code> 这一整行。</li>
-            <li>把冒号后面那一整段（包含 sessionid 等字段）粘到下面，点「保存并验证」。</li>
+            <li>刷新页面，点任意一个 {authFor.platform === 'bilibili' ? 'member.bilibili.com' : 'creator.douyin.com'} 的请求，在请求头里找到 <code>Cookie:</code> 这一整行。</li>
+            <li>把冒号后面那一整段粘到下面，点「保存并验证」（抖音要含 sessionid，B站要含 SESSDATA）。</li>
           </ol>
           <textarea
             className="vq-insight-cookie"

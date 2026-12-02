@@ -94,15 +94,16 @@ export const INSIGHT_METRIC_LABELS: Record<InsightMetric['metric'], string> = {
   collects: '收藏',
 }
 
-export const INSIGHT_PLATFORM_OPTIONS: { value: InsightPlatform; label: string }[] = [
-  { value: 'douyin', label: '抖音' },
-  { value: 'xiaohongshu', label: '小红书' },
-  { value: 'bilibili', label: 'B站' },
-  { value: 'shipinhao', label: '视频号' },
-  { value: 'kuaishou', label: '快手' },
-  { value: 'youtube', label: 'YouTube' },
-  { value: 'x', label: 'X' },
-  { value: 'other', label: '其它' },
+export const INSIGHT_PLATFORM_OPTIONS: { value: InsightPlatform; label: string; ready: boolean }[] = [
+  // ready 标记的是「服务端登录态采集真的接通了」的平台；其余在界面上禁用并写明暂未接通
+  { value: 'douyin', label: '抖音', ready: true },
+  { value: 'bilibili', label: 'B站', ready: true },
+  { value: 'xiaohongshu', label: '小红书', ready: false },
+  { value: 'shipinhao', label: '视频号', ready: false },
+  { value: 'kuaishou', label: '快手', ready: false },
+  { value: 'youtube', label: 'YouTube', ready: false },
+  { value: 'x', label: 'X', ready: false },
+  { value: 'other', label: '其它', ready: false },
 ]
 
 export function getInsightOverview(days = 7): Promise<InsightOverview> {

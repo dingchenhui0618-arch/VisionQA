@@ -186,7 +186,16 @@ export function createInsightsRouter() {
         }
 
         if (segments[0] === 'platforms' && req.method === 'GET') {
-          sendJson(res, 200, { ok: true, platforms: Object.entries(await import('../insights.mjs').then((m) => m.INSIGHT_PLATFORMS)).map(([key]) => ({ platform: key, ...platformMeta(key) })) })
+          const mod = await import('../insights.mjs')
+          sendJson(res, 200, {
+            ok: true,
+            platforms: Object.entries(mod.INSIGHT_PLATFORMS).map(([key]) => ({
+              platform: key,
+              ...platformMeta(key),
+              // r371：只有真接了服务端采集器的平台才能选，别让人选了再在验证那步被拒
+              collectible: mod.supportsCookieCollect(key),
+            })),
+          })
           return true
         }
 
