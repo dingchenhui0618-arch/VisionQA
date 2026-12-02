@@ -455,3 +455,29 @@
   align-items: center;
   gap: var(--space-3);
 }
+
+/* 登录态接入（r367）：一个多行输入框 + 步骤说明，别做成花哨的面板 */
+.vq-insight-cookie {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.vq-insight-cookie:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.vq-insight-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

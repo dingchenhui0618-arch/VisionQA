@@ -17,6 +17,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { config } from './config.mjs'
 import { openDb } from './auth.mjs'
 import { writeFileAtomic } from './atomic-write.mjs'
+import { sealSecret, openSecret } from './keyvault.mjs'
 
 export const INSIGHT_METRICS = ['plays', 'likes', 'comments', 'shares', 'collects']
 
@@ -311,6 +312,162 @@ export async function ingest({ account, day = todayKey(), followers = null, post
     upsert.run(userId, account.id, row.postId, String(day), row.plays, row.likes, row.comments, row.shares, row.collects, row.followers)
   }
   return { ok: true, day: String(day), posts: touched.length, followers: fans }
+}
+
+
+// ---------- 服务端采集（r367）：照麦田那条路——用户把平台登录态（Cookie）交给平台，服务端抓 ----------
+//
+// 和扩展那条路的区别：数字不再依赖用户开着浏览器。代价是我们要**保管**用户的平台登录态，
+// 所以：① 用 keyvault 的 sealSecret 加密封存（与上游密钥同一套）；② 任何接口都不回明文，
+// 只回「有没有接通 / 什么时候验证过」；③ 用户随时可以「清除登录态」，那一刻就把密文删掉。
+
+const DOUYIN_LIST_URL = 'https://creator.douyin.com/janus/douyin/creator/pc/work_list?status=0&count=20&scene=star_atlas'
+
+const UA_FALLBACK = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36'
+
+/** 把 Cookie 头里的键值对拆开，至少要有一个像样的登录态域 */
+export function looksLikeDouyinCookie(cookie) {
+  const text = String(cookie || '').trim()
+  if (!text || text.length < 20) return false
+  if (/\n/.test(text)) return false
+  const needed = ['sessionid', 'sessionid_ss', 'sid_tt', 'passport_csrf_token', 'ttwid', 'uid_tt']
+  const names = text.split(';').map((part) => part.split('=')[0].trim()).filter(Boolean)
+  return needed.some((name) => names.includes(name))
+}
+
+function douyinDay(epochSeconds) {
+  const value = Number(epochSeconds)
+  if (!Number.isFinite(value) || value <= 0) return ''
+  const date = new Date(value * 1000)
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return y + '-' + m + '-' + d
+}
+
+/** 从接口原文里取出「精确的 aweme_id」（item_id 是数字，超过 2^53 会被 JS 抹平） */
+export function awemeIdsFromText(text) {
+  const ids = []
+  const pattern = /"aweme_id":"(\d+)"/g
+  let match
+  while ((match = pattern.exec(String(text || '')))) {
+    if (ids[ids.length - 1] !== match[1]) ids.push(match[1])
+  }
+  return ids
+}
+
+/** 纯函数：把 work_list 的响应原文转成 posts（测试直接喂它） */
+export function douyinPostsFromPayload(text) {
+  let json
+  try { json = JSON.parse(text) } catch { return { posts: [], hasMore: false, cursor: 0 } }
+  const items = Array.isArray(json.items) ? json.items : []
+  const ids = awemeIdsFromText(text)
+  const posts = []
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index] || {}
+    const metrics = item.metrics || {}
+    const id = ids[index] || ''
+    const title = String(item.description || '').split('\n')[0].replace(/\s+/g, ' ').trim().slice(0, 100)
+    if (!id || !title) continue
+    posts.push({
+      url: 'https://www.douyin.com/video/' + id,
+      title,
+      publishedAt: douyinDay(item.create_time),
+      plays: num(metrics.view_count),
+      likes: num(metrics.like_count),
+      comments: num(metrics.comment_count),
+      shares: num(metrics.share_count),
+      collects: num(metrics.favorite_count),
+    })
+  }
+  return { posts, hasMore: Boolean(json.has_more), cursor: Number(json.max_cursor) || 0 }
+}
+
+/** 用登录态抓一页（失败抛错，错误里带 HTTP 码，方便上层区分「登录态过期」与「网络问题」） */
+export async function fetchDouyinWorkList({ cookie, userAgent = '', maxPages = 4, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
+  if (!cookie) throw fail(401, 'INSIGHT_AUTH', '没有登录态')
+  let cursor = 0
+  let posts = []
+  let pages = 0
+  while (pages < maxPages) {
+    const response = await fetchImpl(DOUYIN_LIST_URL + '&max_cursor=' + encodeURIComponent(String(cursor)), {
+      headers: {
+        cookie,
+        'user-agent': userAgent || UA_FALLBACK,
+        referer: 'https://creator.douyin.com/creator-micro/content/manage',
+        accept: 'application/json, text/plain, */*',
+      },
+    })
+    if (!response.ok) throw fail(response.status === 401 || response.status === 403 ? 401 : 502, 'INSIGHT_AUTH', '平台拒绝了这次读取（HTTP ' + response.status + '），登录态可能已经过期')
+    const text = await response.text()
+    const page = douyinPostsFromPayload(text)
+    posts = posts.concat(page.posts)
+    pages += 1
+    if (!page.hasMore || !page.posts.length) break
+    cursor = page.cursor
+  }
+  return { posts, pages, fetchedAt: now }
+}
+
+/** 保存登录态：先真抓一次验证，成功才加密落库（验证失败绝不存） */
+export async function authorizeByCookie({ userId, accountId, cookie, userAgent = '', fetchImpl } = {}) {
+  const store = await load()
+  const account = own(store.accounts, userId, accountId)
+  if (!account) throw fail(404, 'INSIGHT_ACCOUNT', '没有这个账号')
+  if (!['douyin'].includes(account.platform)) throw fail(400, 'INSIGHT_PLATFORM', '这个平台还不支持服务端采集，请用浏览器扩展')
+  const trimmed = String(cookie || '').trim()
+  if (!looksLikeDouyinCookie(trimmed)) {
+    throw fail(400, 'INSIGHT_COOKIE', '这不像一份登录态：请复制请求头里的整段 Cookie（要包含 sessionid 之类的字段）')
+  }
+  const probe = await fetchDouyinWorkList({ cookie: trimmed, userAgent, maxPages: 1, fetchImpl })
+  if (!probe.posts.length) throw fail(400, 'INSIGHT_COOKIE', '登录态能读到接口，但一条作品都没解析出来；请确认这是创作者账号、且已发布作品')
+  account.auth = {
+    mode: 'cookie',
+    cipher: sealSecret(trimmed),
+    userAgent: String(userAgent || '').slice(0, 200),
+    sealedAt: Date.now(),
+    checkedAt: Date.now(),
+  }
+  account.status = 'authorized'
+  account.lastIngestAt = Date.now()
+  await persist(store)
+  return { ok: true, posts: probe.posts.length }
+}
+
+/** 清掉登录态（用户点「清除」时立刻删密文，不保留任何副本） */
+export async function revokeCookie({ userId, accountId } = {}) {
+  const store = await load()
+  const account = own(store.accounts, userId, accountId)
+  if (!account) throw fail(404, 'INSIGHT_ACCOUNT', '没有这个账号')
+  delete account.auth
+  account.status = 'pending'
+  await persist(store)
+  return { ok: true }
+}
+
+/** 服务端采集：对每个已接通登录态的账号抓一次，写当天快照 */
+export async function collectByAccount({ userId, fetchImpl, now = Date.now() } = {}) {
+  const store = await load()
+  const accounts = store.accounts.filter((item) => item.userId === userId && item.auth && item.auth.mode === 'cookie')
+  const results = []
+  for (const account of accounts) {
+    try {
+      const cookie = openSecret(account.auth.cipher)
+      const data = await fetchDouyinWorkList({ cookie, userAgent: account.auth.userAgent, fetchImpl, now })
+      await ingest({ account, day: todayKey(new Date(now)), followers: null, posts: data.posts, now })
+      results.push({ accountId: account.id, ok: true, posts: data.posts.length })
+    } catch (error) {
+      const message = String((error && error.message) || error)
+      if (error && error.status === 401) {
+        const latest = await load()
+        const target = latest.accounts.find((item) => item.id === account.id)
+        if (target) { delete target.auth; target.status = 'pending' }
+        await persist(latest)
+      }
+      results.push({ accountId: account.id, ok: false, message })
+    }
+  }
+  return results
 }
 
 // ---------- 汇总 ----------

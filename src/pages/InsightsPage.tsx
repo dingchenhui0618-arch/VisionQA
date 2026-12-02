@@ -3,14 +3,17 @@
 // 数据从哪来：用户在平台登录后，由本机采集端（浏览器扩展 / 本地执行器）用一次性 collectKey
 // 把数字推上来；服务端不登录任何平台、不存平台密码。采不到就是「未采集」，不填 0、不估算。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, ArrowUpRight, Download, Link2, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowUpRight, Download, KeyRound, Link2, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import PageHead from '../components/PageHead'
 import { useModalFocus } from '../components/useModalFocus'
 import {
+  authorizeInsightAccount,
+  collectInsights,
   createInsightAccount,
   deleteInsightAccount,
   getInsightOverview,
   getInsightPost,
+  revokeInsightAuth,
   INSIGHT_METRIC_LABELS,
   INSIGHT_PLATFORM_OPTIONS,
   type InsightAccount,
@@ -53,13 +56,23 @@ function Spark({ values }: { values: (number | null)[] }) {
   )
 }
 
-function AccountCard({ account, onDelete }: { account: InsightAccount; onDelete: (account: InsightAccount) => void }) {
+function AccountCard({
+  account,
+  onDelete,
+  onAuthorize,
+  onRevoke,
+}: {
+  account: InsightAccount
+  onDelete: (account: InsightAccount) => void
+  onAuthorize: (account: InsightAccount) => void
+  onRevoke: (account: InsightAccount) => void
+}) {
   return (
     <div className="vq-insight-account">
       <div className="vq-insight-account-head">
         <span className="vq-insight-platform">{account.platformLabel}</span>
-        <span className={'vq-insight-status' + (account.status === 'authorized' ? ' is-ok' : '')}>
-          {account.status === 'authorized' ? '已接通' : '待首次上报'}
+        <span className={'vq-insight-status' + (account.hasAuth ? ' is-ok' : '')}>
+          {account.hasAuth ? '登录态已接通' : account.status === 'authorized' ? '扩展曾上报' : '待接通'}
         </span>
       </div>
       <p className="vq-insight-account-name">{account.nickname}</p>
@@ -74,10 +87,21 @@ function AccountCard({ account, onDelete }: { account: InsightAccount; onDelete:
         <div><dt>播放</dt><dd>{num(account.plays)}</dd></div>
         <div><dt>互动率</dt><dd>{account.engagement === null ? DASH : account.engagement + '%'}</dd></div>
       </dl>
-      <button type="button" className="vq-insight-account-del" onClick={() => onDelete(account)} title="取消授权并删除这个账号的数据">
-        <Trash2 size={13} />
-        取消授权
-      </button>
+      <div className="vq-insight-account-actions">
+        <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => onAuthorize(account)}>
+          <KeyRound size={13} />
+          {account.hasAuth ? '更新登录态' : '接入登录态'}
+        </button>
+        {account.hasAuth ? (
+          <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => onRevoke(account)}>
+            清除登录态
+          </button>
+        ) : null}
+        <button type="button" className="vq-insight-account-del" onClick={() => onDelete(account)} title="取消授权并删除这个账号的数据">
+          <Trash2 size={13} />
+          取消授权
+        </button>
+      </div>
     </div>
   )
 }
@@ -210,6 +234,12 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
   const [issuedKey, setIssuedKey] = useState('')
   const [openPost, setOpenPost] = useState<InsightPost | null>(null)
   const [busy, setBusy] = useState('')
+  // r367：服务端采集——用户把平台登录态交给平台（加密存储、可随时清除）
+  const [authFor, setAuthFor] = useState<InsightAccount | null>(null)
+  const [cookieInput, setCookieInput] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authHint, setAuthHint] = useState('')
+  const [collectBusy, setCollectBusy] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -256,6 +286,50 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
     }
   }
 
+  const submitCookie = async () => {
+    if (!authFor || authBusy) return
+    setAuthBusy(true)
+    setAuthHint('')
+    try {
+      const result = await authorizeInsightAccount(authFor.id, cookieInput.trim())
+      setAuthHint('登录态已验证通过，读到 ' + result.posts + ' 条作品。点「采集一次」就会写进看板。')
+      setCookieInput('')
+      await load()
+    } catch (caught) {
+      setAuthHint(caught instanceof Error ? caught.message : '登录态没有验证通过')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
+  const clearAuth = async (account: InsightAccount) => {
+    if (!window.confirm('清除「' + account.nickname + '」的登录态？我们会立刻删除加密保存的那份凭据；之前采集到的数字保留。')) return
+    try {
+      await revokeInsightAuth(account.id)
+      await load()
+      onToast?.('已清除登录态')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '没有清除成功')
+    }
+  }
+
+  const collectNow = async () => {
+    if (collectBusy) return
+    setCollectBusy(true)
+    try {
+      const result = await collectInsights()
+      const ok = result.results.filter((item) => item.ok)
+      const total = ok.reduce((sum, item) => sum + (item.posts || 0), 0)
+      const failed = result.results.filter((item) => !item.ok)
+      onToast?.(failed.length ? '采集完成：' + ok.length + ' 个账号成功 / ' + failed.length + ' 个失败（' + failed[0].message + '）' : '采集完成：' + total + ' 条作品')
+      await load()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '采集没有成功')
+    } finally {
+      setCollectBusy(false)
+    }
+  }
+
   const kpis = overview?.kpis
   const accounts = overview?.accounts || []
   const posts = overview?.posts || []
@@ -271,6 +345,10 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
             <button type="button" className="vq-button vq-button--primary vq-button--sm" onClick={() => setAuthorizing((value) => !value)}>
               <Plus size={15} />
               授权账号
+            </button>
+            <button type="button" className="vq-button vq-button--primary vq-button--sm" onClick={() => void collectNow()} disabled={collectBusy}>
+              <RefreshCw size={15} className={collectBusy ? 'spin' : undefined} />
+              {collectBusy ? '采集中…' : '采集一次'}
             </button>
             <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => void load()} disabled={loading}>
               <RefreshCw size={15} className={loading ? 'spin' : undefined} />
@@ -326,6 +404,40 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
         </section>
       ) : null}
 
+      {authFor ? (
+        <section className="vq-insight-authorize" aria-label="接入登录态">
+          <div className="vq-insight-section-head">
+            <h3>接入「{authFor.nickname}」的登录态（{authFor.platformLabel}）</h3>
+            <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => { setAuthFor(null); setAuthHint('') }}>
+              <X size={14} />
+            </button>
+          </div>
+          <ol className="vq-insight-steps">
+            <li>在浏览器里登录 {authFor.platformLabel} 创作中心，按 F12 打开开发者工具 → Network 面板。</li>
+            <li>刷新页面，点任意一个 creator.douyin.com 的请求，在请求头里找到 <code>Cookie:</code> 这一整行。</li>
+            <li>把冒号后面那一整段（包含 sessionid 等字段）粘到下面，点「保存并验证」。</li>
+          </ol>
+          <textarea
+            className="vq-insight-cookie"
+            value={cookieInput}
+            onChange={(event) => setCookieInput(event.target.value)}
+            placeholder="sessionid=…; uid_tt=…; ttwid=…; passport_csrf_token=…"
+            rows={4}
+            spellCheck={false}
+          />
+          <div className="vq-insight-downloads">
+            <button type="button" className="vq-button vq-button--primary vq-button--sm" onClick={() => void submitCookie()} disabled={authBusy || !cookieInput.trim()}>
+              <KeyRound size={14} />
+              {authBusy ? '验证中…' : '保存并验证'}
+            </button>
+            <span className="vq-insight-muted">
+              登录态等于这个账号的权限，我们会 AES 加密保存、只在采集时用，随时可以「清除登录态」。
+            </span>
+          </div>
+          {authHint ? <p className="vq-insight-muted">{authHint}</p> : null}
+        </section>
+      ) : null}
+
       <section className="vq-insight-kpis" aria-label="总览">
         {[
           { label: '总播放', value: num(kpis?.plays), delta: kpis?.todayPlaysDelta },
@@ -353,7 +465,13 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
       ) : (
         <section className="vq-insight-accounts" aria-label="账号">
           {accounts.map((account) => (
-            <AccountCard key={account.id} account={account} onDelete={(item) => void removeAccount(item)} />
+            <AccountCard
+              key={account.id}
+              account={account}
+              onDelete={(item) => void removeAccount(item)}
+              onAuthorize={(item) => { setAuthFor(item); setAuthHint('') }}
+              onRevoke={(item) => void clearAuth(item)}
+            />
           ))}
         </section>
       )}

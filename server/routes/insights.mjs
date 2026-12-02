@@ -90,7 +90,10 @@ export function createInsightsRouter() {
 
         if (segments[0] === 'overview' && req.method === 'GET') {
           const days = Math.min(30, Math.max(3, Number(url.searchParams.get('days')) || 7))
-          const accounts = await listAccounts(user.id)
+          const accounts = (await listAccounts(user.id)).map((item) => {
+            const { auth, collectKeyHash, ...safe } = item
+            return { ...safe, hasAuth: Boolean(auth && auth.mode === 'cookie'), authCheckedAt: auth?.checkedAt || null }
+          })
           const posts = await listPosts(user.id)
           const snapshots = readSnapshots({ userId: user.id })
           sendJson(res, 200, { ok: true, days, ...buildOverview({ accounts, posts, snapshots, days }) })
@@ -105,12 +108,36 @@ export function createInsightsRouter() {
             return true
           }
           if (segments.length === 1 && req.method === 'GET') {
-            sendJson(res, 200, { ok: true, accounts: await listAccounts(user.id) })
+            // 只回「有没有接通 / 什么时候验过」，密文永远不出现在响应里
+            const accounts = (await listAccounts(user.id)).map((item) => {
+              const { auth, collectKeyHash, ...safe } = item
+              return { ...safe, hasAuth: Boolean(auth && auth.mode === 'cookie'), authCheckedAt: auth?.checkedAt || null }
+            })
+            sendJson(res, 200, { ok: true, accounts })
             return true
           }
           if (segments.length === 2 && req.method === 'DELETE') {
             const { removeAccount } = await import('../insights.mjs')
             sendJson(res, 200, await removeAccount({ userId: user.id, accountId: segments[1] }))
+            return true
+          }
+          // 服务端采集（r367）：保存「登录态」；验证通过才存，明文不回传
+          if (segments.length === 3 && segments[2] === 'auth' && req.method === 'POST') {
+            const body = await readBody(req)
+            const { authorizeByCookie } = await import('../insights.mjs')
+            const result = await authorizeByCookie({
+              userId: user.id,
+              accountId: segments[1],
+              cookie: body?.cookie,
+              userAgent: req.headers?.['user-agent'] || '',
+            })
+            sendJson(res, 200, result)
+            return true
+          }
+          // 清除登录态（用户随时可撤）
+          if (segments.length === 3 && segments[2] === 'auth' && req.method === 'DELETE') {
+            const { revokeCookie } = await import('../insights.mjs')
+            sendJson(res, 200, await revokeCookie({ userId: user.id, accountId: segments[1] }))
             return true
           }
         }
@@ -148,6 +175,14 @@ export function createInsightsRouter() {
             sendJson(res, 200, { ok: true, ...buildPostDetail({ post, account, snapshots, days }) })
             return true
           }
+        }
+
+        // 立刻采集一次（服务端抓取，不依赖用户开浏览器）
+        if (segments[0] === 'collect' && req.method === 'POST') {
+          const { collectByAccount } = await import('../insights.mjs')
+          const results = await collectByAccount({ userId: user.id })
+          sendJson(res, 200, { ok: true, results })
+          return true
         }
 
         if (segments[0] === 'platforms' && req.method === 'GET') {

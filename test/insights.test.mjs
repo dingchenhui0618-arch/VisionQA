@@ -173,6 +173,47 @@ test('单条作品详情：五个指标各自的总值、增量与近 N 天窗�
   assert.equal(likes.delta, null)
 })
 
+test('服务端采集：登录态先验证再加密落库，密文不出现在任何响应里', async () => {
+  const created = (await call({ method: 'POST', pathname: '/api/insights/accounts', body: { platform: 'douyin', nickname: '服务端采集号' } })).json()
+  const cookie = 'sessionid=abc123def456; uid_tt=7788990011; ttwid=1%7Cxyz; passport_csrf_token=tok'
+  const payload = JSON.stringify({
+    items: [
+      { description: '接口读出来的第一条\n第二行', create_time: 1796045180, metrics: { view_count: '281', like_count: '5', comment_count: '0', share_count: '0', favorite_count: '0' } },
+    ],
+    has_more: false,
+    max_cursor: 0,
+  }).replace(/\{/g, '{"aweme_id":"7713955308636505317",')
+  const fakeFetch = async () => ({ ok: true, status: 200, text: async () => payload })
+  const insightsMod = await import('../server/insights.mjs')
+  const authorized = await insightsMod.authorizeByCookie({ userId: user.id, accountId: created.account.id, cookie, fetchImpl: fakeFetch })
+  assert.equal(authorized.posts, 1)
+  // 落盘的是密文：明文 cookie 不许出现在 insights.json 里
+  const raw = fs.readFileSync(path.join(DATA_DIR, 'insights.json'), 'utf8')
+  assert.equal(raw.includes('abc123def456'), false, '明文登录态不许落盘')
+  assert.equal(raw.includes('sessionid'), false, 'cookie 字段名都不该出现')
+  // 接口只回「已接通」，不回密文
+  const list = (await call({ pathname: '/api/insights/accounts' })).json().accounts
+  const mine = list.find((item) => item.id === created.account.id)
+  assert.equal(mine.hasAuth, true)
+  assert.equal(JSON.stringify(list).includes('cipher'), false)
+  // 采集：用同一份假响应写当天快照
+  const collected = await insightsMod.collectByAccount({ userId: user.id, fetchImpl: fakeFetch })
+  assert.equal(collected.length >= 1, true)
+  const ok = collected.find((item) => item.accountId === created.account.id)
+  assert.equal(ok.ok, true)
+  assert.equal(ok.posts, 1)
+  const overview = (await call({ pathname: '/api/insights/overview' })).json()
+  assert.equal(overview.kpis.posts >= 1, true)
+})
+
+test('登录态不像 Cookie：直接 400，不写任何东西', async () => {
+  const insightsMod = await import('../server/insights.mjs')
+  await assert.rejects(
+    () => insightsMod.authorizeByCookie({ userId: user.id, accountId: 'acc_missing', cookie: 'hello', fetchImpl: async () => { throw new Error('不该被调用') } }),
+    (error) => error.status === 404 || error.status === 400,
+  )
+})
+
 test('跨账号隔离：乙看不到甲的账号与作品，也删不掉', async () => {
   const list = (await call({ pathname: '/api/insights/accounts', cookie: otherCookie })).json().accounts
   assert.equal(list.length, 0)

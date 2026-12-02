@@ -12,6 +12,9 @@ export type InsightAccount = {
   status: 'pending' | 'authorized'
   createdAt: number
   lastIngestAt: number | null
+  // r367：服务端采集用的登录态是否已接通（只回布尔与验证时间，永不回密文）
+  hasAuth?: boolean
+  authCheckedAt?: number | null
   // 聚合字段（来自 overview）
   followers: number | null
   fansDelta: number | null
@@ -110,6 +113,18 @@ export function createInsightAccount(payload: { platform: InsightPlatform; nickn
 
 export function deleteInsightAccount(id: string): Promise<{ ok: boolean }> {
   return request('/api/insights/accounts/' + encodeURIComponent(id), { method: 'DELETE' })
+}
+
+export function authorizeInsightAccount(id: string, cookie: string): Promise<{ ok: boolean; posts: number }> {
+  return request('/api/insights/accounts/' + encodeURIComponent(id) + '/auth', { method: 'POST', body: JSON.stringify({ cookie }) })
+}
+
+export function revokeInsightAuth(id: string): Promise<{ ok: boolean }> {
+  return request('/api/insights/accounts/' + encodeURIComponent(id) + '/auth', { method: 'DELETE' })
+}
+
+export function collectInsights(): Promise<{ ok: boolean; results: { accountId: string; ok: boolean; posts?: number; message?: string }[] }> {
+  return request('/api/insights/collect', { method: 'POST', body: JSON.stringify({}) })
 }
 
 export function getInsightPost(id: string, days = 30): Promise<InsightPostDetail> {
