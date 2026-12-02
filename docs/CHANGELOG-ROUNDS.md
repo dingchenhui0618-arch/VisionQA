@@ -2227,3 +2227,25 @@ chrome.alarms（每 6 小时 / 手动）
 `作品 67 · 播放 10,628 · 互动率 63.7%`，作品表 67 行。
 
 测试：insights 单测 **13 条**（新增「授权当下就入库」）；全量见当轮门禁记录。
+
+## 四百零一、粉丝补上了（r370 / v0.9.340）
+
+2026-12-02。用户要粉丝数。之前看板的「粉丝合计」和账号卡一直显示「—」：
+作品列表接口（`janus/.../work_list`）只给逐条作品的数据，不含账号粉丝。
+
+**真机找到的接口**（我用用户的登录态在数据中心页实测）：
+
+```
+GET https://creator.douyin.com/aweme/v1/creator/user/info/
+  → { status_code: 0, user: { nickname: 'Dionysusding.', follower_count: 17988, … } }
+```
+
+实现：`fetchDouyinProfile()` 读一次这个接口，用 `douyinFollowersFromPayload()` 深扫 `follower_count / fans_count / fans / followers`
+（只认数字字段，找不到就是 null，不拿 0 冒充）；采集与授权两条路径都把 followers 传给 `ingest()`。
+
+生产复核：快照表里写入 `{"day":"2026-12-02","followers":17988}`；看板 KPI 现在是
+`10,629 播放 / 6,769 互动 / 17,988 粉丝 / 67 作品`，账号卡「粉丝 17,988」。
+
+![数据看板：粉丝已补上](docs/r370-insights-fans-1440.png)
+
+测试：insights 单测 **14 条**（新增「粉丝口径只认数字、深层嵌套也能扫到、非 JSON 返回 null」）。
