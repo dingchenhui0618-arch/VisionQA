@@ -42,8 +42,12 @@ const storeFile = path.join(config.dataDir, 'insights.json')
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code })
 
 let cache = null
+let cacheAt = 0
+const CACHE_TTL_MS = 1000
 async function load() {
-  if (cache) return cache
+  // 只用 1 秒的短缓存挡住同一请求里的重复读；超过就重新读盘。
+  // （r373：之前是无条件缓存，另一个进程写进去的账号要等重启才看得见，B站卡片因此消失过）
+  if (cache && Date.now() - cacheAt < CACHE_TTL_MS) return cache
   try {
     const parsed = JSON.parse(await fsp.readFile(storeFile, 'utf8'))
     cache = {
@@ -53,11 +57,13 @@ async function load() {
   } catch {
     cache = { accounts: [], posts: [] }
   }
+  cacheAt = Date.now()
   return cache
 }
 
 async function persist(next) {
   cache = next
+  cacheAt = Date.now()
   await fsp.mkdir(config.dataDir, { recursive: true })
   await writeFileAtomic(storeFile, JSON.stringify(next, null, 2), { mode: 0o666 })
 }

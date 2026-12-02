@@ -286,6 +286,28 @@ test('表格导入进看板：同一份表格重复导入不会翻倍（按标�
   assert.equal(accountAfter.plays, 6800, '数字要按最新一次覆盖')
 })
 
+test('另一个进程写进来的账号，本进程 1 秒内就能看到（缓存不能把数据挡住）', async () => {
+  const insightsMod = await import('../server/insights.mjs')
+  // 模拟「外部脚本直接改盘」：绕过 API 写文件
+  const storePath = path.join(DATA_DIR, 'insights.json')
+  const before = JSON.parse(fs.readFileSync(storePath, 'utf8'))
+  before.accounts.push({
+    id: 'acc_external01',
+    userId: user.id,
+    platform: 'bilibili',
+    platformLabel: 'B站',
+    nickname: '外部写入的账号',
+    authMode: 'session',
+    status: 'authorized',
+    createdAt: Date.now(),
+    lastIngestAt: null,
+  })
+  fs.writeFileSync(storePath, JSON.stringify(before, null, 2))
+  await new Promise((resolve) => setTimeout(resolve, 1100))
+  const accounts = await insightsMod.listAccounts(user.id)
+  assert.equal(accounts.some((item) => item.id === 'acc_external01'), true, '外部写入必须可见')
+})
+
 test('平台注册表：只有抖音与 B站能选，其余平台明确不支持', async () => {
   const insightsMod = await import('../server/insights.mjs')
   assert.equal(insightsMod.supportsCookieCollect('douyin'), true)
