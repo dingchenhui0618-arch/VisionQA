@@ -97,6 +97,7 @@ import { createReplicateJobsRouter } from './routes/replicate-jobs.mjs'
 import { createMetricsRouter } from './routes/metrics.mjs'
 // 数据看板 v2（r357）：以授权账号为单位监控已发布作品；采集端用 Bearer vqi_ 上报
 import { createInsightsRouter } from './routes/insights.mjs'
+import { collectAllByCookie } from './insights.mjs'
 import { currentUser, listUsers, clientIp, isAdmin } from './auth.mjs'
 import { recordClientError } from './client-errors.mjs'
 import { createReport } from './reports.mjs'
@@ -357,6 +358,23 @@ async function migrateOwnership() {
   } catch (error) {
     logRequestError('', error, { scope: 'migrate-ownership' })
   }
+}
+
+// 数据看板定时采集（r369）：每 6 小时把「接通了登录态」的账号抓一遍。
+// 只在服务端跑、只用密文解出来的凭据；VQ_INSIGHTS_AUTO=0 可以关掉（测试与本地默认不启）。
+const INSIGHT_AUTO_INTERVAL_MS = Number(process.env.VQ_INSIGHTS_INTERVAL_MS || 6 * 60 * 60 * 1000)
+function startInsightCollector() {
+  if (String(process.env.VQ_INSIGHTS_AUTO || '1') === '0') return
+  if (!Number.isFinite(INSIGHT_AUTO_INTERVAL_MS) || INSIGHT_AUTO_INTERVAL_MS < 60_000) return
+  const timer = setInterval(() => {
+    void collectAllByCookie()
+      .then((summary) => {
+        const ok = summary.filter((item) => item.ok).length
+        console.log('[insights] 定时采集完成：' + ok + '/' + summary.length + ' 个用户')
+      })
+      .catch((error) => console.error('[insights] 定时采集出错：' + String((error && error.message) || error)))
+  }, INSIGHT_AUTO_INTERVAL_MS)
+  if (typeof timer.unref === 'function') timer.unref()
 }
 
 const server = http.createServer(async (req, res) => {
@@ -1254,6 +1272,7 @@ const onListening = () => {
     node: process.versions.node,
   })
 }
+startInsightCollector()
 if (listenFd === null) server.listen(config.port, '127.0.0.1', onListening)
 else server.listen({ fd: listenFd }, onListening)
 

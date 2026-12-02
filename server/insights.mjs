@@ -448,6 +448,31 @@ export async function revokeCookie({ userId, accountId } = {}) {
   return { ok: true }
 }
 
+/** 列出所有接通了登录态的账号所属用户（给定时采集用；只回 userId，不带任何凭据） */
+export async function usersWithCookieAuth() {
+  const store = await load()
+  const ids = []
+  for (const account of store.accounts) {
+    if (account.auth && account.auth.mode === 'cookie' && !ids.includes(account.userId)) ids.push(account.userId)
+  }
+  return ids
+}
+
+/** 定时采集（r369）：每 6 小时把所有接通登录态的账号抓一遍，失败只在 lastCollect 里记，不打断服务 */
+export async function collectAllByCookie({ fetchImpl, now = Date.now() } = {}) {
+  const users = await usersWithCookieAuth()
+  const summary = []
+  for (const userId of users) {
+    try {
+      const results = await collectByAccount({ userId, fetchImpl, now })
+      summary.push({ userId, ok: results.every((item) => item.ok), results })
+    } catch (error) {
+      summary.push({ userId, ok: false, error: String((error && error.message) || error) })
+    }
+  }
+  return summary
+}
+
 /** 服务端采集：对每个已接通登录态的账号抓一次，写当天快照 */
 export async function collectByAccount({ userId, fetchImpl, now = Date.now() } = {}) {
   const store = await load()
