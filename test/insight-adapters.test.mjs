@@ -80,6 +80,25 @@ const LIST_PATHS = {
   'x.com': '/home',
 }
 
+function makeLoosePage(items) {
+  const bodyText = items.map((it) => it.text).join(' ')
+  return {
+    body: { textContent: bodyText },
+    querySelector() { return null },
+    querySelectorAll(selector) {
+      // 适配器里的行选择器一律不命中，强制走兜底扫描
+      if (selector === 'a[href]') {
+        return items.map((it) => ({
+          href: it.href,
+          textContent: it.title,
+          closest: () => ({ textContent: it.text }),
+        }))
+      }
+      return []
+    },
+  }
+}
+
 function run(hostname, adapterKey, page, pathname) {
   const path = pathname || LIST_PATHS[hostname] || '/x'
   const sandbox = {
@@ -179,6 +198,29 @@ test('诊断：读到几行、留了几条，页面上没作品与选择器没�
   assert.equal(result.diagnostics.rows, 1)
   assert.equal(result.diagnostics.kept, 1)
   assert.equal(result.diagnostics.dropped, 0)
+})
+
+test('兜底扫描：行选择器一条都没命中，也能按作品链接把作品读出来', () => {
+  const page = makeLoosePage([
+    { href: 'https://www.douyin.com/video/7001', title: '15 秒复刻', text: '15 秒复刻 播放 1.2万 点赞 820 评论 96 分享 210 收藏 340 2026-11-29' },
+    { href: 'https://www.douyin.com/video/7002', title: '竖版海报', text: '竖版海报 播放 4,800 点赞 260 评论 41 分享 66 收藏 120 2026-11-28' },
+  ])
+  const result = run('creator.douyin.com', 'douyin', page)
+  assert.equal(result.ok, true)
+  assert.equal(result.diagnostics.mode, 'loose', '应当走兜底扫描')
+  assert.equal(result.posts.length, 2)
+  assert.equal(result.posts[0].plays, 12000)
+  assert.equal(result.posts[0].likes, 820)
+  assert.equal(result.posts[0].publishedAt, '2026-11-29')
+  assert.equal(result.posts[1].plays, 4800)
+})
+
+test('兜底扫描也读不到：如实返回 0 条（诊断里 mode=rows，不假装成功）', () => {
+  const page = makeLoosePage([])
+  const result = run('creator.douyin.com', 'douyin', page)
+  assert.equal(result.ok, true)
+  assert.equal(result.posts.length, 0)
+  assert.equal(result.diagnostics.mode, 'rows')
 })
 
 test('反证：把「没数据」改写成 0，口径检查必须变红', () => {

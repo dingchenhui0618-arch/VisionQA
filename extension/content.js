@@ -140,6 +140,44 @@
     }
   }
 
+  function dateFrom(text) {
+    const source = String(text || '')
+    const full = source.match(/\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/)
+    if (full) return full[0].replace(/[/.]/g, '-')
+    const short = source.match(/\d{2}[-/.]\d{1,2}/)
+    return short ? short[0].replace(/[/.]/g, '-') : ''
+  }
+
+  // 兜底扫描（r362）：平台改版后 rows 常常一条都选不中，但作品链接还在。
+  // 按「作品链接」为锚点，往上找一块容器，从那块容器的文字里读数字；同一个链接只算一次。
+  // 这是一条明确的、可解释的退化路径：宁可多试一次，也不要在真机上永远报 0 条。
+  function collectLoose(adapter) {
+    if (!document || !document.querySelectorAll) return []
+    const anchors = Array.prototype.slice.call(document.querySelectorAll('a[href]'))
+    const seen = new Set()
+    const posts = []
+    for (const anchor of anchors) {
+      const href = absolute(anchor.href || anchor.getAttribute?.('href') || '')
+      if (!href || seen.has(href) || !looksLikePostUrl(href, adapter.key)) continue
+      const container =
+        (anchor.closest && anchor.closest('div, li, article, tr, section, ytd-video-renderer, ytcp-video-row')) ||
+        anchor.parentElement ||
+        anchor
+      const text = (container && container.textContent) || ''
+      const metrics = metricsFromText(text)
+      if (metrics.plays === null && metrics.likes === null && metrics.comments === null) continue
+      seen.add(href)
+      posts.push({
+        url: href,
+        title: String(anchor.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120) || '未命名作品',
+        publishedAt: dateFrom(text),
+        ...metrics,
+      })
+      if (posts.length >= 60) break
+    }
+    return posts
+  }
+
   function collectGeneric(adapter) {
     const scanned = { rows: 0 }
     const root = adapter.root ? pickFirst(adapter.root) : document
@@ -296,6 +334,18 @@
       }
     }
     const result = collectGeneric(adapter)
+    let mode = 'rows'
+    if (!result.posts.length) {
+      const loose = collectLoose(adapter)
+      if (loose.length) {
+        result.posts = loose
+        result.rowsScanned = loose.length
+        mode = 'loose'
+      }
+    }
+    // 粉丝再兜一次：适配器的选择器没命中时，从整页文字里找「粉丝 N」
+    let followers = result.followers
+    if (followers === null && document && document.body) followers = fansFromText(document.body.textContent || '')
     return {
       ok: true,
       platform: adapter.key,
@@ -305,11 +355,14 @@
       pageHint: adapter.pageHint,
       openUrl: adapter.openUrl,
       ...result,
-      // 诊断信息：读到了几行、丢掉了几条（没链接的会被丢），做适配器时先看这两个数
+      followers,
+      // 诊断信息：走的是哪条路径、读到几行、留了几条（没链接的会被丢）
       diagnostics: {
+        mode,
         rows: Number(result.rowsScanned || 0),
         kept: result.posts.length,
-        dropped: Number(result.rowsScanned || 0) - result.posts.length,
+        dropped: Math.max(0, Number(result.rowsScanned || 0) - result.posts.length),
+        followers,
       },
       finishedAt: Date.now(),
     }

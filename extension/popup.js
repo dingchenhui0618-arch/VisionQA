@@ -24,8 +24,14 @@ function render(state) {
     if (/未登录/.test(text)) text = '请求被当成「未登录」拒绝了：如果你看到这句，说明服务端还是旧版本，刷新重试；仍然如此请联系我们'
     $('message').textContent = text
     $('message').dataset.tone = tone(status.stage)
-    if (status.diagnostics) {
-      $('hint').textContent = '诊断：读到 ' + status.diagnostics.rows + ' 行，保留 ' + status.diagnostics.kept + ' 条，丢弃 ' + status.diagnostics.dropped + ' 条'
+    const diag = status.diagnostics
+    if (diag) {
+      $('diag').textContent =
+        '诊断：路径 ' + (diag.mode === 'loose' ? '兜底扫描' : '列表行') +
+        ' · 读到 ' + diag.rows + ' 行 · 保留 ' + diag.kept + ' 条 · 丢弃 ' + diag.dropped + ' 条' +
+        ' · 粉丝 ' + (diag.followers === null || diag.followers === undefined ? '未读到' : diag.followers)
+    } else {
+      $('diag').textContent = ''
     }
   }
   const hints = {
@@ -67,6 +73,25 @@ $('run').addEventListener('click', async () => {
   if (result && !result.ok) {
     $('message').textContent = result.message || '没有采集成功，稍后再试'
     $('message').dataset.tone = 'fail'
+  }
+})
+
+$('copyDiag').addEventListener('click', async () => {
+  const state = await chrome.runtime.sendMessage({ type: 'VQ_GET_STATE' })
+  // 复制时不含密钥；只带能定位问题的字段
+  const payload = {
+    at: new Date().toISOString(),
+    version: chrome.runtime.getManifest ? chrome.runtime.getManifest().version : 'unknown',
+    platform: state.config.platform,
+    apiBase: state.config.apiBase,
+    status: state.status,
+  }
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
+    $('copyDiag').textContent = '已复制，贴给我们就行'
+    $('copyDiag').classList.add('completed')
+  } catch {
+    $('copyDiag').textContent = '复制失败：把上面那行诊断抄给我们也行'
   }
 })
 

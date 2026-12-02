@@ -91,6 +91,11 @@ body {
 
 .hint { margin: 0; font-size: 11px; line-height: 1.6; color: var(--faint); }
 
+.diag { color: var(--muted); }
+
+.btn--tiny { height: 26px; font-size: 11px; }
+.btn--tiny.completed { border-color: var(--pass); color: var(--pass); }
+
 .foot {
   display: flex;
   align-items: center;
