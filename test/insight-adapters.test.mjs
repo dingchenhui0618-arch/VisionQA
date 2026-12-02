@@ -241,6 +241,45 @@ test('诊断：读到几行、留了几条，页面上没作品与选择器没�
   assert.equal(result.diagnostics.dropped, 0)
 })
 
+test('侧栏「首页」这类 li 不算作品行：跳过导航、换到下一条选择器', () => {
+  // r363 真机样本：rows 命中的 5 条其实是左侧导航（text="首页"）
+  const navItems = ['首页', '内容管理', '数据中心', '收入变现', '创作服务'].map((text) => ({
+    tagName: 'LI',
+    className: 'douyin-creator-master-navigation-item-normal',
+    textContent: text,
+    children: [],
+    closest: (selector) => (/nav|navigation/.test(selector) ? { textContent: '' } : null),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getAttribute: () => null,
+  }))
+  const workRow = makeAttrRow({
+    title: '15 秒复刻',
+    date: '2026-11-29',
+    itemId: '7123456789012345678',
+    numbers: [{ value: '1.2万', label: '播放量' }, { value: '820', label: '点赞量' }],
+  })
+  workRow.closest = () => null
+  const page = {
+    body: { textContent: '' },
+    querySelector(selector) {
+      if (/contents|main|section|#app|.content/.test(selector)) return null
+      if (/fans|subscriber|followers/.test(selector)) return null
+      return null
+    },
+    querySelectorAll(selector) {
+      if (selector === 'li[class*="item"]') return navItems
+      if (selector === 'div[class*="video-item"]') return [workRow]
+      if (selector === '[data-e2e]') return []
+      return []
+    },
+  }
+  const result = run('creator.douyin.com', 'douyin', page)
+  assert.equal(result.posts.length, 1, '侧栏 5 条不能被当成 5 条作品')
+  assert.equal(result.posts[0].plays, 12000)
+  assert.equal(result.diagnostics.sample, null, '解析成功就不该有失败样本')
+})
+
 test('图标列（标签只在 title 属性里）：也能读播放/点赞/评论，并靠 data-item-id 拼出链接', () => {
   const rows = [
     makeAttrRow({

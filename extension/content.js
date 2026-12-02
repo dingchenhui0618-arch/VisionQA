@@ -245,10 +245,77 @@
     return posts
   }
 
+  const NAV_WORDS = /navigation|nav-item|menu|side|tab|breadcrumb|sidebar/i
+
+  // 侧栏「首页 / 内容管理 / 数据中心」也是 li[class*="item"]——抖音那页就是这样被选中的（r363 的真机样本）。
+  function isNavigationRow(row) {
+    if (!row) return true
+    if (NAV_WORDS.test(String(row.className || ''))) return true
+    if (typeof row.closest === 'function' && row.closest('nav, aside, header, footer, [role="navigation"]')) return true
+    const text = String(row.textContent || '').replace(/\s+/g, '')
+    return text.length > 0 && text.length < 8 && !/\d/.test(text)
+  }
+
+  // 「这行像不像一条作品」：有数字、有作品链接、有 item id、或者文字里提到播放/点赞/评论
+  function hasEvidence(row) {
+    if (!row) return false
+    if (leafNumbers(row).length) return true
+    if (typeof row.querySelector === 'function') {
+      if (row.querySelector('a[href*="/video/"], a[href*="watch?v="], a[href*="/explore/"], a[href*="/status/"]')) return true
+    }
+    if (row.getAttribute && (row.getAttribute('data-item-id') || row.getAttribute('data-video-id'))) return true
+    return /播放|点赞|评论|分享|收藏|观看/.test(String(row.textContent || ''))
+  }
+
+  // 抖音这类后台到处是 data-e2e：取「出现次数 ≥2 且带数字或链接」的那个值，当作作品行
+  function e2eRows() {
+    if (!document || !document.querySelectorAll) return { rows: [], summary: [] }
+    const all = Array.prototype.slice.call(document.querySelectorAll('[data-e2e]'))
+    const counts = new Map()
+    for (const node of all) {
+      const value = String(node.getAttribute('data-e2e') || '')
+      if (!value) continue
+      counts.set(value, (counts.get(value) || 0) + 1)
+    }
+    const summary = Array.prototype.slice.call(all).slice(0, 300).reduce((acc, node) => {
+      const value = String(node.getAttribute('data-e2e') || '')
+      if (!value || acc.some((item) => item.value === value)) return acc
+      acc.push({ value: value.slice(0, 40), count: counts.get(value) || 1 })
+      return acc
+    }, []).slice(0, 6)
+    const ranked = Array.from(counts.entries())
+      .filter(([value, count]) => count >= 2 && !/nav|menu|tab|header|footer|sidebar/i.test(value))
+      .sort((a, b) => b[1] - a[1])
+    for (const [value] of ranked) {
+      const rows = all.filter((node) => String(node.getAttribute('data-e2e') || '') === value)
+      if (rows.filter(hasEvidence).length >= Math.min(2, rows.length)) return { rows, summary }
+    }
+    return { rows: [], summary }
+  }
+
   function collectGeneric(adapter) {
-    const scanned = { rows: 0 }
+    const scanned = { rows: 0, source: 'rows' }
     const root = adapter.root ? pickFirst(adapter.root) : document
-    const rows = pickAll(adapter.rows, root).filter(Boolean).slice(0, 60)
+    let rows = []
+    for (const selector of asList(adapter.rows)) {
+      let candidates = []
+      try {
+        candidates = Array.prototype.slice.call((root || document).querySelectorAll(selector))
+      } catch { candidates = [] }
+      candidates = candidates.filter((row) => !isNavigationRow(row)).slice(0, 60)
+      if (!candidates.length) continue
+      const evidence = candidates.filter(hasEvidence).length
+      // 至少一半像作品行才认；否则换下一条选择器（侧栏、工具栏就是这么漏进来的）
+      if (evidence >= Math.max(2, Math.ceil(candidates.length * 0.5)) || (candidates.length === 1 && evidence === 1)) {
+        rows = candidates
+        break
+      }
+    }
+    if (!rows.length) {
+      const e2e = e2eRows()
+      rows = e2e.rows.filter((row) => !isNavigationRow(row)).slice(0, 60)
+      if (rows.length) scanned.source = 'data-e2e:' + String(rows[0].getAttribute('data-e2e') || '')
+    }
     const posts = []
     for (const row of rows) {
       // rowsScanned 用来区分「页面上没有作品」和「选择器没命中」——诊断里要看得到
@@ -272,7 +339,25 @@
         anchors: Array.prototype.slice.call(row.querySelectorAll('a[href]') || []).map((a) => String(a.getAttribute('href') || '')).slice(0, 3),
       }
     }
-    return { followers, posts, rowsScanned: scanned.rows, sample }
+    return {
+      followers,
+      posts,
+      rowsScanned: scanned.rows,
+      sample,
+      // 页面结构线索：命中来源 + data-e2e 分布（只取值名与次数，不含内容）
+      source: scanned.source,
+      e2e: (function () {
+        if (!document || !document.querySelectorAll) return []
+        const all = Array.prototype.slice.call(document.querySelectorAll('[data-e2e]'))
+        const counts = new Map()
+        for (const node of all) {
+          const value = String(node.getAttribute('data-e2e') || '')
+          if (value) counts.set(value, (counts.get(value) || 0) + 1)
+        }
+        return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6)
+          .map(([value, count]) => ({ value: value.slice(0, 40), count }))
+      })(),
+    }
   }
 
   // ---------- 各平台的页子与选择器 ----------
@@ -444,6 +529,8 @@
         dropped: Math.max(0, Number(result.rowsScanned || 0) - result.posts.length),
         followers,
         sample: result.sample || null,
+        source: result.source || null,
+        e2e: result.e2e || [],
       },
       finishedAt: Date.now(),
     }
