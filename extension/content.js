@@ -63,6 +63,58 @@
     collects: ['收藏量', '收藏'],
   }
 
+  // 抖音/小红书这类后台，「播放量 1.2万」常常并不在文字里：数字挂在一个图标上，
+  // 标签只存在于 title / aria-label / data-* 属性。按「数字所在元素的 3 层祖先」找标签。
+  const FIELD_ALIAS = [
+    ['plays', /播放|观看|浏览量|播放量|play|view/i],
+    ['likes', /点赞|赞|like/i],
+    ['comments', /评论|留言|comment/i],
+    ['shares', /分享|转发|share/i],
+    ['collects', /收藏|collect|save/i],
+  ]
+
+  function labelledByAttrs(node) {
+    let cursor = node
+    for (let depth = 0; depth < 4 && cursor; depth += 1) {
+      const attrs = cursor.attributes || {}
+      const values = [attrs.title, attrs['aria-label'], attrs['data-title'], attrs['data-label'], cursor.className]
+      const text = values.filter(Boolean).join(' ')
+      if (text) {
+        for (const [field, pattern] of FIELD_ALIAS) {
+          if (pattern.test(text)) return field
+        }
+      }
+      cursor = cursor.parentElement
+    }
+    return null
+  }
+
+  // 行里的「叶子数字」：本身没有子元素、文字就是一个数字（允许 万/亿/千分位）
+  function leafNumbers(row) {
+    if (!row || !row.querySelectorAll) return []
+    const out = []
+    for (const node of Array.prototype.slice.call(row.querySelectorAll('span, div, td, p, em, b, strong'))) {
+      if (node.children && node.children.length) continue
+      const text = String(node.textContent || '').trim()
+      if (!/^\d+(?:[.,]\d+)*(?:万|亿|w|W)?$/.test(text) && !/^\d+(?:\.\d+)?(?:万|亿|w|W)?$/.test(text)) continue
+      const value = parseCount(text)
+      if (value === null) continue
+      out.push({ node, value })
+    }
+    return out
+  }
+
+  // 按属性标签读一行：{plays, likes, ...}；读不到就是空对象
+  function metricsFromAttrs(row) {
+    const out = {}
+    for (const item of leafNumbers(row)) {
+      const field = labelledByAttrs(item.node)
+      if (!field) continue
+      if (out[field] === undefined || out[field] === null) out[field] = item.value
+    }
+    return out
+  }
+
   function metricsFromText(text) {
     const out = {}
     for (const field of Object.keys(FIELD_LABELS)) out[field] = labeled(text, FIELD_LABELS[field])
@@ -130,10 +182,25 @@
     const dateMatch = String(dateText || '').match(/\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/) || String(dateText || '').match(/\d{2}[-/.]\d{1,2}/)
     let publishedAt = dateMatch ? dateMatch[0].replace(/[/.]/g, '-') : ''
     if (publishedAt && publishedAt.length <= 5) publishedAt = ''
-    const metrics = metricsFromText(row.textContent)
+    let metrics = metricsFromText(row.textContent)
+    const missing = Object.keys(FIELD_LABELS).filter((field) => metrics[field] === null)
+    if (missing.length) {
+      const byAttrs = metricsFromAttrs(row)
+      for (const field of missing) {
+        if (byAttrs[field] !== undefined && byAttrs[field] !== null) metrics[field] = byAttrs[field]
+      }
+    }
     const cleanTitle = String(title).replace(/\s+/g, ' ').trim().slice(0, 120)
+    // 没有 /video/ 锚点时，抖音后台的行里通常带 data-item-id / data-video-id，用它拼链接
+    let url = link && looksLikePostUrl(link, adapter.key) ? link : ''
+    if (!url && row.getAttribute) {
+      const id = row.getAttribute('data-item-id') || row.getAttribute('data-video-id') || row.getAttribute('data-id') || ''
+      if (/^\d{6,}$/.test(id)) {
+        url = adapter.key === 'douyin' ? 'https://www.douyin.com/video/' + id : ''
+      }
+    }
     return {
-      url: link && looksLikePostUrl(link, adapter.key) ? link : '',
+      url,
       title: cleanTitle,
       publishedAt,
       ...metrics,
@@ -193,7 +260,19 @@
     }
     const fansHost = adapter.followersRoot ? pickFirst(adapter.followersRoot) : document
     const followers = fansHost ? fansFromText(fansHost.textContent) : null
-    return { followers, posts, rowsScanned: scanned.rows }
+    // 一行样本：标签名 + 前 200 字 + 这一行里的数字，诊断用
+    let sample = null
+    if (rows.length && posts.length === 0) {
+      const row = rows[0]
+      sample = {
+        tag: String((row.tagName || '').toLowerCase() || '?'),
+        className: String(row.className || '').slice(0, 60),
+        text: String(row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200),
+        numbers: leafNumbers(row).map((item) => item.value).slice(0, 8),
+        anchors: Array.prototype.slice.call(row.querySelectorAll('a[href]') || []).map((a) => String(a.getAttribute('href') || '')).slice(0, 3),
+      }
+    }
+    return { followers, posts, rowsScanned: scanned.rows, sample }
   }
 
   // ---------- 各平台的页子与选择器 ----------
@@ -356,13 +435,15 @@
       openUrl: adapter.openUrl,
       ...result,
       followers,
-      // 诊断信息：走的是哪条路径、读到几行、留了几条（没链接的会被丢）
+      // 诊断信息：走的是哪条路径、读到几行、留了几条；样本给「第一行长什么样」，
+      // 解析失败时靠它定位（只带一行、只留 200 字，不含任何账号信息）
       diagnostics: {
         mode,
         rows: Number(result.rowsScanned || 0),
         kept: result.posts.length,
         dropped: Math.max(0, Number(result.rowsScanned || 0) - result.posts.length),
         followers,
+        sample: result.sample || null,
       },
       finishedAt: Date.now(),
     }

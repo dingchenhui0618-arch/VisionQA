@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "VisionQA 采集端（数据看板）",
   "short_name": "VisionQA",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "在你登录的平台页面上读取自己的作品与粉丝数字，按天上报到 VisionQA 数据看板；只读、不改动任何内容。",
   "permissions": [
     "storage",

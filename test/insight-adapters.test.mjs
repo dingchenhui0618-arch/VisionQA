@@ -99,6 +99,47 @@ function makeLoosePage(items) {
   }
 }
 
+// 抖音真的那版：数字挂在图标上，标签只在 title / aria-label 里，行里也没有 /video/ 锚点
+function makeAttrRow({ title, date, numbers, itemId }) {
+  const row = {
+    textContent: [title, date, ...numbers.map(() => '')].join(' '),
+    children: [{}],
+    className: 'video-item',
+    querySelector() { return null },
+    querySelectorAll(selector) {
+      if (selector === 'span, div, td, p, em, b, strong') {
+        return numbers.map((item) => ({
+          textContent: item.value,
+          children: [],
+          attributes: item.label ? { title: item.label } : {},
+          parentElement: row,
+        }))
+      }
+      return []
+    },
+    getAttribute(name) {
+      if (name === 'data-item-id') return itemId
+      return null
+    },
+  }
+  return row
+}
+
+function makeAttrPage(rows) {
+  return {
+    body: { textContent: '' },
+    querySelector(selector) {
+      if (/contents|main|section|#app|.content/.test(selector)) return { querySelectorAll: () => rows, textContent: '' }
+      if (/fans|subscriber|followers/.test(selector)) return null
+      return null
+    },
+    querySelectorAll(selector) {
+      if (/div\[|li\[|tr|article|ytcp|ytd/.test(selector)) return rows
+      return []
+    },
+  }
+}
+
 function run(hostname, adapterKey, page, pathname) {
   const path = pathname || LIST_PATHS[hostname] || '/x'
   const sandbox = {
@@ -198,6 +239,42 @@ test('诊断：读到几行、留了几条，页面上没作品与选择器没�
   assert.equal(result.diagnostics.rows, 1)
   assert.equal(result.diagnostics.kept, 1)
   assert.equal(result.diagnostics.dropped, 0)
+})
+
+test('图标列（标签只在 title 属性里）：也能读播放/点赞/评论，并靠 data-item-id 拼出链接', () => {
+  const rows = [
+    makeAttrRow({
+      title: '15 秒复刻',
+      date: '2026-11-29',
+      itemId: '7123456789012345678',
+      numbers: [
+        { value: '1.2万', label: '播放量' },
+        { value: '820', label: '点赞量' },
+        { value: '96', label: '评论量' },
+        { value: '210', label: '分享量' },
+        { value: '340', label: '收藏量' },
+      ],
+    }),
+  ]
+  const result = run('creator.douyin.com', 'douyin', makeAttrPage(rows))
+  assert.equal(result.posts.length, 1)
+  assert.equal(result.posts[0].plays, 12000)
+  assert.equal(result.posts[0].likes, 820)
+  assert.equal(result.posts[0].comments, 96)
+  assert.equal(result.posts[0].shares, 210)
+  assert.equal(result.posts[0].collects, 340)
+  assert.equal(result.posts[0].url, 'https://www.douyin.com/video/7123456789012345678')
+})
+
+test('解析不出来时回传样本：写清第一行的标签/文字/数字，供下一轮调适配器', () => {
+  const rows = [
+    makeAttrRow({ title: '', date: '', itemId: '', numbers: [{ value: '1', label: undefined }] }),
+  ]
+  const result = run('creator.douyin.com', 'douyin', makeAttrPage(rows))
+  assert.equal(result.posts.length, 0)
+  assert.ok(result.diagnostics.sample, '要有样本')
+  assert.equal(typeof result.diagnostics.sample.text, 'string')
+  assert.equal(Array.isArray(result.diagnostics.sample.numbers), true)
 })
 
 test('兜底扫描：行选择器一条都没命中，也能按作品链接把作品读出来', () => {
