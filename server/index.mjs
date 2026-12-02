@@ -207,6 +207,9 @@ const PUBLIC_API = [
 function needsLogin(pathname) {
   if (!config.auth.requireAuth) return false
   if (!pathname.startsWith('/api/')) return false
+  // 采集端上报（r361）：只豁免「登录门」，路由内部按 Bearer vqi_… 鉴权。
+  // 之前它被登录门挡在前面，扩展拿到的是 {error:'未登录'}，看板一直是 0 条。
+  if (pathname === '/api/insights/ingest') return false
   return !PUBLIC_API.some((prefix) => pathname === prefix || pathname.startsWith(prefix + '/'))
 }
 

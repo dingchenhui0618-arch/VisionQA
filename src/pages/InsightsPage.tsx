@@ -315,7 +315,7 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
                 <li>保持该平台已登录，点「立即采集」；之后每 6 小时自动跑一次。</li>
               </ol>
               <div className="vq-insight-downloads">
-                <a className="vq-button vq-button--ghost vq-button--sm" href="/downloads/visionqa-insight-extension-1.0.0.zip" download>
+                <a className="vq-button vq-button--ghost vq-button--sm" href="/downloads/visionqa-insight-extension-1.0.1.zip" download>
                   <Download size={15} />
                   下载采集端（33 KB）
                 </a>

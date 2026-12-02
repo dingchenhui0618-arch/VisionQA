@@ -19,8 +19,14 @@ function render(state) {
   $('openDash').href = (config.apiBase || 'https://visionqa.cn') + '/#/metrics'
   if (status) {
     $('stage').textContent = status.stage === 'DONE' ? '已上报' : '未完成'
-    $('message').textContent = status.message || ''
+    let text = status.message || ''
+    // 服务端说的是 {error:'采集密钥无效…'} 这种，直接照抄；登录门那条「未登录」不该再出现
+    if (/未登录/.test(text)) text = '请求被当成「未登录」拒绝了：如果你看到这句，说明服务端还是旧版本，刷新重试；仍然如此请联系我们'
+    $('message').textContent = text
     $('message').dataset.tone = tone(status.stage)
+    if (status.diagnostics) {
+      $('hint').textContent = '诊断：读到 ' + status.diagnostics.rows + ' 行，保留 ' + status.diagnostics.kept + ' 条，丢弃 ' + status.diagnostics.dropped + ' 条'
+    }
   }
   const hints = {
     douyin: '抖音创作中心 → 作品管理，保持登录再点「立即采集」。',

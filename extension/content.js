@@ -141,10 +141,13 @@
   }
 
   function collectGeneric(adapter) {
+    const scanned = { rows: 0 }
     const root = adapter.root ? pickFirst(adapter.root) : document
     const rows = pickAll(adapter.rows, root).filter(Boolean).slice(0, 60)
     const posts = []
     for (const row of rows) {
+      // rowsScanned 用来区分「页面上没有作品」和「选择器没命中」——诊断里要看得到
+      scanned.rows += 1
       const post = postFromRow(row, adapter)
       if (!post.title && !post.url) continue
       if (!post.url && !post.plays) continue
@@ -152,7 +155,7 @@
     }
     const fansHost = adapter.followersRoot ? pickFirst(adapter.followersRoot) : document
     const followers = fansHost ? fansFromText(fansHost.textContent) : null
-    return { followers, posts }
+    return { followers, posts, rowsScanned: scanned.rows }
   }
 
   // ---------- 各平台的页子与选择器 ----------
@@ -163,6 +166,7 @@
       key: 'douyin',
       label: '抖音',
       hosts: /creator\.douyin\.com/,
+      listPattern: /\/creator-micro\/content\/manage/,
       pageHint: '抖音创作中心 → 作品管理',
       openUrl: 'https://creator.douyin.com/creator-micro/content/manage',
       root: '.content-container, .works-list, #work-list',
@@ -182,6 +186,7 @@
       key: 'xiaohongshu',
       label: '小红书',
       hosts: /creator\.xiaohongshu\.com/,
+      listPattern: /\/new\/note-manage|\/publish\/|\.com\/note/,
       pageHint: '小红书创作服务平台 → 笔记管理',
       openUrl: 'https://creator.xiaohongshu.com/publish/publish?source=official',
       root: '.note-list, .content, #app',
@@ -195,6 +200,7 @@
       key: 'bilibili',
       label: 'B站',
       hosts: /member\.bilibili\.com/,
+      listPattern: /\/platform\/upload-manage|\/platform\/upload/,
       pageHint: 'B站创作中心 → 稿件管理',
       openUrl: 'https://member.bilibili.com/platform/upload-manager/article',
       root: '.content-body, .video-table',
@@ -208,6 +214,7 @@
       key: 'kuaishou',
       label: '快手',
       hosts: /cp\.kuaishou\.com/,
+      listPattern: /\/profile|\/article/,
       pageHint: '快手创作者服务平台 → 作品管理',
       openUrl: 'https://cp.kuaishou.com/profile',
       root: '.work-list, .content, #app',
@@ -221,6 +228,7 @@
       key: 'shipinhao',
       label: '视频号',
       hosts: /channels\.weixin\.qq\.com/,
+      listPattern: /\/platform\/post\/list|\/platform\/post/,
       pageHint: '视频号助手 → 内容管理',
       openUrl: 'https://channels.weixin.qq.com/platform/post/list',
       root: '.post-list, .content, #app',
@@ -234,6 +242,7 @@
       key: 'youtube',
       label: 'YouTube',
       hosts: /studio\.youtube\.com/,
+      listPattern: /\/channel\/.+\/|\/videos/,
       pageHint: 'YouTube Studio → 内容',
       openUrl: 'https://studio.youtube.com/channel/UC/videos',
       root: '#contents, ytd-grid-video-renderer',
@@ -247,6 +256,7 @@
       key: 'x',
       label: 'X',
       hosts: /(x\.com|twitter\.com)/,
+      listPattern: /\.com\/(home|.*\/media|.*\/with_replies)/,
       pageHint: 'X → 创作者数据（本页只读到可见的推文数字）',
       openUrl: 'https://x.com/home',
       root: 'main, section',
@@ -270,6 +280,21 @@
     if (!adapter) {
       return { ok: false, reason: 'UNSUPPORTED_HOST', host: location.hostname, posts: [] }
     }
+    // 不在作品列表页（比如停在了「通知」页）：直接说清楚，别硬读成「0 条作品」
+    if (adapter.listPattern && !adapter.listPattern.test(location.pathname)) {
+      return {
+        ok: false,
+        reason: 'WRONG_PAGE',
+        platform: adapter.key,
+        label: adapter.label,
+        host: location.hostname,
+        pageUrl: location.href,
+        pageHint: adapter.pageHint,
+        openUrl: adapter.openUrl,
+        posts: [],
+        diagnostics: { rows: 0, expected: adapter.openUrl },
+      }
+    }
     const result = collectGeneric(adapter)
     return {
       ok: true,
@@ -280,6 +305,12 @@
       pageHint: adapter.pageHint,
       openUrl: adapter.openUrl,
       ...result,
+      // 诊断信息：读到了几行、丢掉了几条（没链接的会被丢），做适配器时先看这两个数
+      diagnostics: {
+        rows: Number(result.rowsScanned || 0),
+        kept: result.posts.length,
+        dropped: Number(result.rowsScanned || 0) - result.posts.length,
+      },
       finishedAt: Date.now(),
     }
   }

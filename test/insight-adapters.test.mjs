@@ -70,10 +70,21 @@ function makePage({ rows, headerText }) {
   }
 }
 
-function run(hostname, adapterKey, page) {
+const LIST_PATHS = {
+  'creator.douyin.com': '/creator-micro/content/manage',
+  'creator.xiaohongshu.com': '/new/note-manage',
+  'member.bilibili.com': '/platform/upload-manage',
+  'cp.kuaishou.com': '/profile',
+  'channels.weixin.qq.com': '/platform/post/list',
+  'studio.youtube.com': '/channel/UC/videos',
+  'x.com': '/home',
+}
+
+function run(hostname, adapterKey, page, pathname) {
+  const path = pathname || LIST_PATHS[hostname] || '/x'
   const sandbox = {
     self: {},
-    location: { hostname, href: 'https://' + hostname + '/x' },
+    location: { hostname, href: 'https://' + hostname + path, pathname: path },
     URL,
     document: page,
     chrome: undefined,
@@ -152,6 +163,22 @@ test('不在支持的域名上：明确说 UNSUPPORTED_HOST，不瞎上报', () 
   assert.equal(result.ok, false)
   assert.equal(result.reason, 'UNSUPPORTED_HOST')
   assert.equal(result.posts.length, 0)
+})
+
+test('停在错的页面（通知页）：明确说 WRONG_PAGE 并给出该去哪里，不硬读成 0 条', () => {
+  const result = run('creator.douyin.com', 'douyin', makePage({ rows: [], headerText: '' }), '/creator-micro/message')
+  assert.equal(result.ok, false)
+  assert.equal(result.reason, 'WRONG_PAGE')
+  assert.equal(result.openUrl, 'https://creator.douyin.com/creator-micro/content/manage')
+  assert.equal(result.posts.length, 0)
+})
+
+test('诊断：读到几行、留了几条，页面上没作品与选择器没命中能区分开', () => {
+  const rows = [makeRow({ text: '第一条 播放 1.2万 点赞 820 2026-11-29', href: 'https://www.douyin.com/video/7001', title: '第一条', date: '2026-11-29' })]
+  const result = run('creator.douyin.com', 'douyin', makePage({ rows, headerText: '粉丝 1.8万' }))
+  assert.equal(result.diagnostics.rows, 1)
+  assert.equal(result.diagnostics.kept, 1)
+  assert.equal(result.diagnostics.dropped, 0)
 })
 
 test('反证：把「没数据」改写成 0，口径检查必须变红', () => {

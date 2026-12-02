@@ -66,6 +66,19 @@ async function collectFromTab(tabId, platform) {
   return response
 }
 
+// 停在了错的页面（通知页、首页…）时，先去作品列表页再读一次。
+// 用户真实场景就是：他当时停在「通知」页，扩展复用了那个标签 → 读到 0 条。
+async function collectWithRetry(tabId, platform, listUrl) {
+  let result = await collectFromTab(tabId, platform)
+  if (result && result.reason === 'WRONG_PAGE') {
+    await chrome.tabs.update(tabId, { url: listUrl })
+    await waitForLoad(tabId)
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    result = await collectFromTab(tabId, platform)
+  }
+  return result
+}
+
 function sanitize(payload) {
   // 没有链接的作品没法去重（服务端会当成新作品），这里直接丢掉——宁可少报也不重复计。
   const posts = (payload.posts || [])
@@ -95,9 +108,15 @@ async function runCollect(reason) {
     if (!adapterUrl) throw new Error('未知平台：' + config.platform)
     const tab = await ensureTab(adapterUrl)
     await waitForLoad(tab.id)
-    const result = await collectFromTab(tab.id, config.platform)
+    const result = await collectWithRetry(tab.id, config.platform, adapterUrl)
     if (!result || !result.ok) {
-      throw new Error((result && result.reason) || '页面没有返回采集结果')
+      const reason = (result && result.reason) || 'COLLECT_ERROR'
+      const map = {
+        UNSUPPORTED_HOST: '当前标签不是支持的平台页；请先打开该平台的创作中心',
+        WRONG_PAGE: '没停在作品列表页（已尝试自动跳转一次仍失败）；请手动打开「' + (result && result.pageHint ? result.pageHint : '作品管理') + '」',
+        COLLECT_ERROR: '页面读了但解析时出错：' + ((result && result.error) || '未知原因'),
+      }
+      throw new Error(map[reason] || reason)
     }
     const clean = sanitize(result)
     await setStatus({ stage: 'UPLOADING', message: '读到了 ' + clean.posts.length + ' 条作品，正在上报…' })
@@ -116,6 +135,7 @@ async function runCollect(reason) {
     const status = await setStatus({
       ok: true,
       stage: 'DONE',
+      diagnostics: result.diagnostics || null,
       message: '已上报 ' + clean.posts.length + ' 条作品' + (clean.followers !== null ? ' · 粉丝 ' + clean.followers : ''),
       posts: clean.posts.length,
       followers: clean.followers,

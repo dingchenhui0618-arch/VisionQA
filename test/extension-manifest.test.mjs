@@ -10,9 +10,9 @@ import { createHash } from 'node:crypto'
 
 const ROOT = process.cwd()
 const EXT = path.join(ROOT, 'extension')
-const PUBLIC_ZIP = path.join(ROOT, 'public/downloads/visionqa-insight-extension-1.0.0.zip')
-
 const manifest = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'))
+// 版本号只认 manifest，测试跟着它走，不用每次发版都改测试
+const PUBLIC_ZIP = path.join(ROOT, 'public/downloads/visionqa-insight-extension-' + manifest.version + '.zip')
 
 test('manifest：MV3、权限最小集、7 个平台 + 服务域名都在 host 白名单里', () => {
   assert.equal(manifest.manifest_version, 3)
