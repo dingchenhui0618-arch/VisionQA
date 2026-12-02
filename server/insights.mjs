@@ -430,7 +430,10 @@ export async function authorizeByCookie({ userId, accountId, cookie, userAgent =
   }
   account.status = 'authorized'
   account.lastIngestAt = Date.now()
+  account.lastCollect = { at: Date.now(), ok: true, posts: probe.posts.length, message: '' }
   await persist(store)
+  // 验证时读到的这一批直接入库：用户点完「保存并验证」就该看到数字，而不是还要再点一次「采集一次」
+  await ingest({ account, day: todayKey(), followers: null, posts: probe.posts, now: Date.now() })
   return { ok: true, posts: probe.posts.length }
 }
 
@@ -455,6 +458,12 @@ export async function collectByAccount({ userId, fetchImpl, now = Date.now() } =
       const cookie = openSecret(account.auth.cipher)
       const data = await fetchDouyinWorkList({ cookie, userAgent: account.auth.userAgent, fetchImpl, now })
       await ingest({ account, day: todayKey(new Date(now)), followers: null, posts: data.posts, now })
+      const fresh = await load()
+      const target = fresh.accounts.find((item) => item.id === account.id)
+      if (target) {
+        target.lastCollect = { at: now, ok: true, posts: data.posts.length, message: '' }
+        await persist(fresh)
+      }
       results.push({ accountId: account.id, ok: true, posts: data.posts.length })
     } catch (error) {
       const message = String((error && error.message) || error)
@@ -462,6 +471,12 @@ export async function collectByAccount({ userId, fetchImpl, now = Date.now() } =
         const latest = await load()
         const target = latest.accounts.find((item) => item.id === account.id)
         if (target) { delete target.auth; target.status = 'pending' }
+        await persist(latest)
+      }
+      const latest = await load()
+      const target = latest.accounts.find((item) => item.id === account.id)
+      if (target) {
+        target.lastCollect = { at: now, ok: false, posts: 0, message }
         await persist(latest)
       }
       results.push({ accountId: account.id, ok: false, message })

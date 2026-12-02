@@ -82,6 +82,12 @@ function AccountCard({
         <span className="vq-insight-delta">今日 {deltaText(account.fansDelta)}</span>
       </div>
       <Spark values={account.spark} />
+      {account.lastCollect ? (
+        <p className={'vq-insight-collect-note' + (account.lastCollect.ok ? '' : ' is-fail')}>
+          上次采集 {new Date(account.lastCollect.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
+          {account.lastCollect.ok ? ' · ' + account.lastCollect.posts + ' 条' : ' 失败：' + account.lastCollect.message}
+        </p>
+      ) : null}
       <dl className="vq-insight-account-facts">
         <div><dt>作品</dt><dd>{num(account.posts)}</dd></div>
         <div><dt>播放</dt><dd>{num(account.plays)}</dd></div>

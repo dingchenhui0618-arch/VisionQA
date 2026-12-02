@@ -481,3 +481,20 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+.vq-insight-collect-note {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--faint);
+  line-height: 1.5;
+}
+
+.vq-insight-collect-note.is-fail {
+  color: var(--fail);
+}
+
+.vq-insight-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

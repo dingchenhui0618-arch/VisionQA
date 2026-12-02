@@ -15,6 +15,8 @@ export type InsightAccount = {
   // r367：服务端采集用的登录态是否已接通（只回布尔与验证时间，永不回密文）
   hasAuth?: boolean
   authCheckedAt?: number | null
+  // r368：上一次采集的结果（成功条数 / 失败原因），卡片直接显示
+  lastCollect?: { at: number; ok: boolean; posts: number; message: string } | null
   // 聚合字段（来自 overview）
   followers: number | null
   fansDelta: number | null

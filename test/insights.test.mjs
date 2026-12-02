@@ -206,6 +206,27 @@ test('服务端采集：登录态先验证再加密落库，密文不出现在�
   assert.equal(overview.kpis.posts >= 1, true)
 })
 
+test('授权成功当下就入库：不需要再点一次「采集一次」也能看到数字', async () => {
+  const created = (await call({ method: 'POST', pathname: '/api/insights/accounts', body: { platform: 'douyin', nickname: '授权即入库' } })).json()
+  const payload = JSON.stringify({
+    items: [{ description: '授权即入库的作品', create_time: 1796045180, metrics: { view_count: '900', like_count: '30', comment_count: '2', share_count: '1', favorite_count: '4' } }],
+    has_more: false,
+  }).replace(/\{/g, '{"aweme_id":"7713955308636505999",')
+  const insightsMod = await import('../server/insights.mjs')
+  await insightsMod.authorizeByCookie({
+    userId: user.id,
+    accountId: created.account.id,
+    cookie: 'sessionid=abc123def456; uid_tt=7788990011; ttwid=1%7Cxyz',
+    fetchImpl: async () => ({ ok: true, status: 200, text: async () => payload }),
+  })
+  const overview = (await call({ pathname: '/api/insights/overview' })).json()
+  const account = overview.accounts.find((item) => item.id === created.account.id)
+  assert.equal(account.posts, 1, '授权时读到的作品要直接进看板')
+  assert.equal(account.lastCollect.ok, true)
+  assert.equal(account.lastCollect.posts, 1)
+  assert.equal(overview.kpis.posts >= 1, true)
+})
+
 test('登录态不像 Cookie：直接 400，不写任何东西', async () => {
   const insightsMod = await import('../server/insights.mjs')
   await assert.rejects(
