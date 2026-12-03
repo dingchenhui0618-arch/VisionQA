@@ -2502,3 +2502,43 @@ X 与 YouTube 按用户要求暂不做。
 ![点开成片播放](docs/r385-film-modal.png)
 
 门禁：`design-grid` / `press-motion` / `modal-focus` 共 34 条全绿；构建产物里 `dist/works/films` 23 个文件 30.4 MB。
+
+## 四百一十一、拆解任务化（r387 / v0.9.355–0.9.357）
+
+2026-12-03。用户点名先做 P1「拆解任务化」：雷达条目 → 拆解任务 → 状态可见 → 模板带结构与依据。
+
+**状态机**（`server/decompose.mjs`，纯函数 `parseMaterials` + 只前进的状态）：
+
+```
+pending → （开始拆解）→ parsing → ready（产出模板：hook → 分镜 → 脚本 → evidence）
+                            ↘ failed（缺素材/结构读不出，可重试，attempt 递增）
+```
+
+**接口**：
+
+| 方法 | 路径 | 作用 |
+| --- | --- | --- |
+| POST | `/api/decompose` | 用雷达条目建任务 |
+| POST | `/api/decompose/:id/materials` | 存口播 / 分镜表 |
+| POST | `/api/decompose/:id/run` | 跑拆解（ready 后再跑返回 409） |
+| GET | `/api/decompose` · `/api/decompose/:id` | 列表 / 单条 |
+| DELETE | `/api/decompose/:id` | 删任务 |
+
+**产物**：模板 kind = `decomposed`，带 `hook / hookType / structure（脚本分段）/ storyboard（分镜）/ script / evidence（口播 N 字、分镜 N 镜、任务 id 与第几次）`，
+记 `sourceId`（雷达条目）与 `decomposeJobId`；同一来源若已有「待解析的 saved」，升级而不是留两条。
+
+**生产实测（浏览器内真跑接口）**：
+
+```
+status: pending → pending(存素材) → ready → 再跑 409
+history: pending → parsing → ready
+template: kind=decomposed · hook=「你有没有发现」· hookType=提问/警示 · 2 镜 · evidence 2 · sourceId=probe-…
+```
+
+**中途踩的坑（已修）**：拆解产出的模板少了 `storyboard` / `analysis` / `frames`，模板库按 `item.structure.length / storyboard.length` 渲染 →
+整页白屏「页面异常 TypeError」。修法两层：① 产出补齐这些字段；② 模板库全部改成 `?.length ?? 0` 兜底；③ 线上历史数据回填（1 条 decomposed，补 5 个字段）。
+
+**测试**：`test/decompose.test.mjs` **6 条**（分镜/口播解析与钩子识别、缺素材抛错、全流程与产物字段、失败重试 attempt、跨账号隔离、接口层 409）。
+全量 **2428 / 2428** 绿。
+
+![模板库里的拆解产物](docs/r387-templates.png)
