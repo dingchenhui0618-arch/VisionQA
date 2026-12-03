@@ -8,6 +8,7 @@ import { request } from '../api/client'
 import { getInsightOverview, type InsightOverview } from '../api/insights'
 import { listProjects } from '../api/projects'
 import { CaseReel } from '../components/CaseReel'
+import { TextType } from '../components/TextType'
 import '../styles/home.css'
 
 interface TemplateRow { id?: string; title?: string; name?: string; cover?: string; coverUrl?: string; platform?: string; kind?: string }
@@ -60,7 +61,20 @@ export function HomePage({ userName, onNavigate, onToast }: { userName: string; 
       <section className="vq-home-hero vq-home-in">
         <PageHead
           kicker={<span>{'个人工作区 · ' + new Date().toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' })}</span>}
-          title={userName ? userName + '，欢迎回来' : '欢迎回来'}
+          // r389：标题用打字机效果（用户给的 TextType 源码），只打一次、打完光标收起来
+          title={
+            <TextType
+              as="span"
+              text={userName ? userName + '，欢迎回来' : '欢迎回来'}
+              typingSpeed={38}
+              initialDelay={220}
+              loop={false}
+              showCursor
+              hideCursorWhileTyping={false}
+              hideCursorWhenDone
+              cursorBlinkDuration={0.6}
+            />
+          }
           desc="今天想复刻哪一条？先看下面的参考，或者直接去挑一条爆款。"
           actions={(
             <button type="button" className="vq-button vq-button--ghost" onClick={() => void load()} disabled={loading}>
