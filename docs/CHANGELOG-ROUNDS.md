@@ -2581,3 +2581,34 @@ VisionQA通用图片模型 · 未真调 | GPT-Image 2.6（新 · 最便宜）· 
 并同步了三条旧断言（模型清单从 1 项变 4 项、指名 gpt-image-2 就按它自己的价扣费、上游 multipart 真的发 gpt-image-2）。全量 **2433 / 2433** 绿。
 
 画布侧仍是它自己的三个名字与「便宜优先」链——要不要也改成显式选择，等用户确认。
+
+## 四百一十三、首页标题改打字机效果（r389 / v0.9.360）
+
+2026-12-03。用户给了 TextType 源码（gsap 版），要求用在工作台首屏标题「VisionQA 管理员，欢迎回来」。
+
+**移植**（`src/components/TextType.tsx` + `src/styles/text-type.css`）保留源码全部参数：
+`typingSpeed / initialDelay / pauseDuration / deletingSpeed / loop / hideCursorWhileTyping / cursorCharacter / textColors / variableSpeed / startOnVisible / reverseMode / onSentenceComplete`。
+与源码的两处差别（都写进注释）：
+
+| 源码 | 这里 | 原因 |
+| --- | --- | --- |
+| gsap 做光标闪烁 | CSS `@keyframes` 闪烁 | 本站不引 gsap，一个光标不值得多 70KB 依赖 |
+| 只隐藏打字中的光标 | 加 `hideCursorWhenDone` | 标题打完不该一直闪 |
+| — | `prefers-reduced-motion` 直接出整句 | 弱动效用户不该看打字 |
+
+首页用法：`<TextType as="span" text="VisionQA 管理员，欢迎回来" typingSpeed=38 initialDelay=220 loop={false} hideCursorWhenDone />`（PageHead 的 h1 语义不变）。
+
+**生产实测**（真浏览器里按时间点读 DOM）：
+
+```
+~2.5s：text = "Vision"，光标在闪（title = "Vision|"）
+~6.5s：text = "VisionQA 管理员，"
+~14s：text = "VisionQA 管理员，欢迎回来"，cursor.className 含 hidden（打完收起）
+```
+
+![首页标题打字机效果](docs/r389-typing-title.png)
+
+**踩坑**：第一次部署 `0.9.359` **没真正上线**——`npm run build` 报了 `UNRESOLVED_IMPORT: ../styles/text-type.css`（样式文件在早先一次中断的写入里没落盘），
+`tsc -b` 却是绿的，所以只 bump 了版本、打包了旧 dist。补上 CSS 后重新构建部署为 `0.9.360`，入口哈希 `index-B0BPONP4.js` 才变。
+
+门禁：`tsc -b` 0；`oxlint` 0 error；`design-grid` / `press-motion` 通过。
