@@ -330,7 +330,11 @@ export async function ingest({ account, day = todayKey(), followers = null, post
   const userId = account.userId
   const rows = []
   const fans = num(followers)
-  rows.push({ postId: '*', plays: null, likes: null, comments: null, shares: null, collects: null, followers: fans })
+  // r377：粉丝读不到时不要写一行 followers=null —— 那会把昨天 17,987 这条覆盖成「未读到」，
+  // 看板上粉丝就从数字变成「—」。只在这一项真读到数字时才落库。
+  if (fans !== null) {
+    rows.push({ postId: '*', plays: null, likes: null, comments: null, shares: null, collects: null, followers: fans })
+  }
   const touched = []
   for (const item of Array.isArray(posts) ? posts : []) {
     const link = String(item?.url || '').trim().slice(0, 500)
