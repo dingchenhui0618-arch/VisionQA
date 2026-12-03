@@ -15,11 +15,23 @@ export interface CaseFilm {
   aspect: string
 }
 
-export function CaseReel({ height = 340 }: { height?: number }) {
+// 背景色从站点 token 读（--canvas），保证卷轴与页面底色一致、看不出接缝
+function readSurface(): string {
+  if (typeof window === 'undefined') return '#f4f4f4'
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim()
+  return value || '#f4f4f4'
+}
+
+export function CaseReel({ height = 380, surface }: { height?: number; surface?: string }) {
   const [films, setFilms] = useState<CaseFilm[]>([])
+  const [bg, setBg] = useState(surface || '#f4f4f4')
   const [playing, setPlaying] = useState<CaseFilm | null>(null)
   const dialogRef = useRef<HTMLDivElement | null>(null)
   useModalFocus(dialogRef, playing !== null, { initial: 'first', lockScroll: true })
+
+  useEffect(() => {
+    if (!surface) setBg(readSurface())
+  }, [surface])
 
   useEffect(() => {
     let alive = true
@@ -37,25 +49,26 @@ export function CaseReel({ height = 340 }: { height?: number }) {
       <div className="vq-home-reel vq-case-reel" style={{ height }}>
         <Suspense fallback={<div className="vq-reel vq-reel--loading" />}>
           <ElasticReel
-            items={films.map((film) => ({
+            /* r386：背景用页面底色（用户说「不要黑底」），卡片只取前 8 支，其余留到模板库 */
+            backgroundColor={bg}
+            items={films.slice(0, 8).map((film) => ({
               src: film.poster,
               alt: film.title + ' 的封面帧',
               title: film.title,
               subtitle: film.aspect + ' · ' + Math.round(film.duration / 60) + ':' + String(film.duration % 60).padStart(2, '0'),
             }))}
-            barWidth={70}
-            barHeight={0.66}
-            gap={10}
-            magnify={1.7}
-            lift={1.2}
-            influence={180}
+            barWidth={120}
+            barHeight={0.7}
+            gap={12}
+            magnify={1.55}
+            lift={1.18}
+            influence={200}
             blur={0.45}
             dim={0.35}
             autoplay="sweep"
-            speed={1}
+            speed={1.2}
             wheel={false}
             dpr={1.5}
-            backgroundColor="#111111"
             ariaLabel="案例成片：鼠标移过去会放大，点一张可以播放那支成片"
             onOpen={(item) => {
               const hit = films.find((film) => film.poster === item.src)

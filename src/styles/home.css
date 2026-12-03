@@ -305,10 +305,11 @@
 /* 案例卷轴（r385）：登录页那套 ElasticReel 搬到首页。容器给固定高度，组件按 100% 填满。 */
 .vq-case-reel {
   position: relative;
-  height: 360px;
+  height: 380px;
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.03);
+  /* r386：不再压深色托底——卷轴自己的背景就是页面底色，边缘看不见接缝 */
+  background: transparent;
 }
 
 /* 播放成片的浮层：整屏压暗 + 视频居中，出现时轻微放大淡入 */
