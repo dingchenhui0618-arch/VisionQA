@@ -34,11 +34,19 @@ const CHROME_CANDIDATES = [
 const PLATFORMS = {
   xhs: {
     label: '小红书',
+    // 笔记数据表（逐条作品）
     url: 'https://creator.xiaohongshu.com/statistics/data-analysis',
-    waitFor: 'table tr',
-    ready: '笔记基础信息',
-    loginHint: '在打开的窗口里登录小红书（creator.xiaohongshu.com），登录完回终端按回车',
+    headerWords: ['笔记基础信息', '标题', '作品', '笔记', '播放', '观看', '点赞'],
+    // 粉丝总数在「粉丝数据」页（总粉丝数 96 …）
+    followersUrl: 'https://creator.xiaohongshu.com/statistics/fans-data',
+    followersPattern: '总粉丝数\\s*(\\d+(?:\\.\\d+)?(?:万|亿)?)',
+    ready: true,
   },
+  // 下面四个的「数据页」还没有在真实登录态下验证过：先登记，验证后再把 ready 改成 true。
+  kuaishou: { label: '快手', url: 'https://cp.kuaishou.com/profile', ready: false, note: '作品列表页还没验证出可读表格' },
+  shipinhao: { label: '视频号', url: 'https://channels.weixin.qq.com/platform/post/list', ready: false, note: '内容管理页还没验证' },
+  youtube: { label: 'YouTube', url: 'https://studio.youtube.com', ready: false, note: 'Studio 内容页要频道 id，且表格是虚拟列表' },
+  x: { label: 'X', url: 'https://x.com/home', ready: false, note: 'X 的数据分析要付费订阅，普通账号没有逐条数据' },
 }
 
 function findChrome(configured) {
@@ -152,9 +160,48 @@ async function openTab(config, url) {
 // 页面里跑的取表脚本：把第一张「有表头」的 table 还原成 TSV（含表头），交给服务端解析
 const EXTRACT_TABLE = "(() => {\n  const rowsOf = (table) => [...(table.querySelectorAll('tr') || [])];\n  const tables = [...document.querySelectorAll('table')];\n  const wanted = ['笔记基础信息', '标题', '作品', '笔记', '播放', '观看', '点赞'];\n  const build = (table) => {\n    const rows = rowsOf(table);\n    const lines = rows.map((row) => [...row.cells].map((cell) => (cell.innerText || '').replace(/\\s+/g, ' ').trim()).join('\\t')).filter((line) => line.trim());\n    return lines;\n  };\n  let best = [];\n  for (const table of tables) {\n    const head = ((table.querySelector('thead') || table).innerText || '');\n    if (!wanted.some((word) => head.includes(word))) continue;\n    const lines = build(table);\n    if (lines.length > best.length) best = lines;\n  }\n  if (best.length < 2) {\n    return { ok: false, reason: 'TABLE_NOT_READY', rows: best.length, url: location.href, head: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 100) };\n  }\n  const hasNumber = best.slice(1).some((line) => /\\d/.test(line.split('\\t').slice(1).join(' ')));\n  if (!hasNumber) {\n    return { ok: false, reason: 'NO_NUMBERS', rows: best.length, url: location.href, first: best[1] ? best[1].slice(0, 60) : '' };\n  }\n  return { ok: true, url: location.href, table: best.join('\\n'), rows: best.length };\n})()";
 
-async function collect(config) {
-  const platform = PLATFORMS[config.platform]
-  if (!platform) throw new Error('不认识的平台：' + config.platform)
+async function readFromPage(cdp, url) {
+  await cdp.send('Page.navigate', { url })
+  const deadline = Date.now() + 40000
+  let last = { ok: false, reason: 'TIMEOUT' }
+  while (Date.now() < deadline) {
+    await sleep(1500)
+    const result = await cdp.send('Runtime.evaluate', { expression: EXTRACT_TABLE, returnByValue: true, awaitPromise: true })
+    last = result.result?.value || last
+    if (last.ok) return last
+  }
+  return last
+}
+
+async function readFollowers(cdp, platform) {
+  if (!platform.followersUrl || !platform.followersPattern) return null
+  await cdp.send('Page.navigate', { url: platform.followersUrl })
+  const deadline = Date.now() + 25000
+  while (Date.now() < deadline) {
+    await sleep(1500)
+    const result = await cdp.send('Runtime.evaluate', {
+      expression: '(function(){var t=(document.body.innerText||"");var m=t.match(new RegExp(' + JSON.stringify(platform.followersPattern) + '));return m?m[1]:null})()',
+      returnByValue: true,
+    })
+    const value = result.result?.value
+    if (value) return parseCount(value)
+  }
+  return null
+}
+
+function parseCount(value) {
+  const text = String(value || '').replace(/[,\s]/g, '')
+  const match = text.match(/^(\d+(?:\.\d+)?)(万|亿|w|k)?$/i)
+  if (!match) return null
+  const scale = { 万: 10000, w: 10000, 亿: 100000000, k: 1000 }[(match[2] || '').toLowerCase()] || 1
+  return Math.round(Number(match[1]) * scale)
+}
+
+async function collect(config, platformKey) {
+  const key = platformKey || config.platform
+  const platform = PLATFORMS[key]
+  if (!platform) throw new Error('不认识的平台：' + key)
+  if (!platform.ready) throw new Error(platform.label + ' 还没接通：' + (platform.note || '数据页尚未验证'))
   const launched = await reuseOrLaunch(config, false)
   try {
     const tab = await openTab(config, platform.url)
@@ -162,37 +209,30 @@ async function collect(config) {
     await cdp.ready
     await cdp.send('Page.enable')
     await cdp.send('Runtime.enable')
-    // 等表格真正渲染出来（最长 30 秒）
-    const deadline = Date.now() + 30000
-    let extracted = { ok: false, reason: 'TIMEOUT' }
-    while (Date.now() < deadline) {
-      const result = await cdp.send('Runtime.evaluate', { expression: EXTRACT_TABLE, returnByValue: true, awaitPromise: true })
-      extracted = result.result?.value || extracted
-      if (extracted.ok) break
-      await sleep(1500)
-    }
-    cdp.close()
+    const extracted = await readFromPage(cdp, platform.url)
     if (process.env.VQ_DEBUG) {
-      console.log('[collector] 抽取结果：' + JSON.stringify({ ok: extracted.ok, reason: extracted.reason, rows: extracted.rows, tableLen: String(extracted.table || '').length, head: extracted.head }))
+      console.log('[collector] 表格：' + JSON.stringify({ ok: extracted.ok, reason: extracted.reason, rows: extracted.rows, tableLen: String(extracted.table || '').length }))
     }
     if (!extracted.ok) throw new Error('页面没读到表格（' + extracted.reason + '）：' + String(extracted.head || '').slice(0, 80))
+    const followers = await readFollowers(cdp, platform)
+    if (process.env.VQ_DEBUG) console.log('[collector] 粉丝：' + (followers === null ? '未读到' : followers))
+    cdp.close()
     const response = await fetch(config.apiBase.replace(/\/+$/, '') + '/api/insights/ingest', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + config.collectKey },
-      body: JSON.stringify({ table: extracted.table }),
+      body: JSON.stringify({ table: extracted.table, followers }),
     })
     const body = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error((body && body.error) || ('上报被拒（HTTP ' + response.status + '）'))
-    saveState({ ok: true, posts: body.posts, platform: config.platform, message: '' })
+    saveState({ ok: true, posts: body.posts, followers, platform: key, message: '' })
     return body
   } finally {
-    // 复用的实例不能杀（那是用户开着的登录窗口）；自己起的才清理
     if (launched.child) launched.child.kill()
   }
 }
 
-async function login(config) {
-  const platform = PLATFORMS[config.platform]
+async function login(config, platformKey) {
+  const platform = PLATFORMS[platformKey || config.platform]
   console.log('[collector] 打开专用 Chrome（' + platform.label + '）…')
   const child = await launchChrome(config, true)
   const tab = await openTab(config, platform.url)
@@ -203,6 +243,19 @@ async function login(config) {
   void child
 }
 
+// 一次把所有平台的页面都打开，用户挨个登录（每个平台只需要登录一次，profile 会记住）
+async function loginAll(config) {
+  const launched = await reuseOrLaunch(config, true)
+  if (launched.child) launched.child.unref()
+  for (const [key, platform] of Object.entries(PLATFORMS)) {
+    if (key === 'xhs' && platform.ready) continue
+    const tab = await openTab(config, platform.url)
+    console.log('[collector] ' + platform.label + ' → ' + tab.url)
+    await sleep(400)
+  }
+  console.log('[collector] 请在打开的窗口里把这些平台挨个登录，登录完跑 run --platform=all')
+}
+
 async function status() {
   const config = fs.existsSync(CONFIG_PATH) ? loadConfig() : null
   const state = fs.existsSync(STATE_PATH) ? JSON.parse(fs.readFileSync(STATE_PATH, 'utf8')) : null
@@ -211,6 +264,10 @@ async function status() {
 
 const command = (process.argv[2] || 'status').toLowerCase()
 try {
+  if (command === 'login-all') {
+    await loginAll(loadConfig())
+    process.exit(0)
+  }
   if (command === 'login') {
     if (!fs.existsSync(CONFIG_PATH)) {
       saveConfig({
@@ -223,14 +280,25 @@ try {
       })
       console.log('[collector] 已生成 config.json 模板：把 collectKey 填进去（看板「授权账号」里生成）')
     }
-    await login(loadConfig())
+    const arg = process.argv.find((item) => item.startsWith('--platform='))
+    await login(loadConfig(), arg ? arg.split('=')[1] : undefined)
     process.exit(0)
   }
   if (command === 'run') {
     const config = loadConfig()
     if (!config.collectKey) throw new Error('config.json 里还没有 collectKey')
-    const result = await collect(config)
-    console.log('[collector] 已上报：' + (result.posts ?? 0) + ' 条作品')
+    const arg = process.argv.find((item) => item.startsWith('--platform='))
+    const wanted = arg ? arg.split('=')[1] : (config.platform || 'xhs')
+    const keys = wanted === 'all' ? Object.keys(PLATFORMS).filter((key) => PLATFORMS[key].ready) : [wanted]
+    for (const key of keys) {
+      try {
+        const result = await collect(config, key)
+        console.log('[collector] ' + PLATFORMS[key].label + ' 已上报：' + (result.posts ?? 0) + ' 条作品' + (result.followers === null || result.followers === undefined ? '' : ' · 粉丝 ' + result.followers))
+      } catch (error) {
+        console.error('[collector] ' + key + ' 失败：' + String((error && error.message) || error))
+        if (keys.length === 1) process.exitCode = 1
+      }
+    }
     process.exit(0)
   }
   await status()
