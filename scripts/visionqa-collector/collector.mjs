@@ -107,6 +107,14 @@ async function waitForDebugPort(port, timeoutMs = 25000) {
   throw new Error('Chrome 的调试端口 ' + port + ' 一直没起来')
 }
 
+async function reuseOrLaunch(config, foreground) {
+  try {
+    const version = await fetch('http://127.0.0.1:' + config.port + '/json/version').then((r) => (r.ok ? r.json() : null))
+    if (version && version.webSocketDebuggerUrl) return { reused: true, child: null }
+  } catch { /* 端口没起，去启动 */ }
+  return { reused: false, child: await launchChrome(config, foreground) }
+}
+
 async function launchChrome(config, foreground) {
   const profile = config.profileDir || path.join(HERE, 'chrome-profile')
   fs.mkdirSync(profile, { recursive: true })
@@ -142,24 +150,12 @@ async function openTab(config, url) {
 }
 
 // 页面里跑的取表脚本：把第一张「有表头」的 table 还原成 TSV（含表头），交给服务端解析
-const EXTRACT_TABLE = String.raw`(() => {
-  const tables = [...document.querySelectorAll('table')];
-  const wanted = ['笔记基础信息', '标题', '作品', '笔记', '播放', '观看', '点赞'];
-  let best = null;
-  for (const table of tables) {
-    const head = (table.querySelector('thead') || table).innerText || '';
-    if (!wanted.some((word) => head.includes(word))) continue;
-    if (!best || table.rows.length > best.rows.length) best = table;
-  }
-  if (!best) return { ok: false, reason: 'NO_TABLE', url: location.href, head: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 120) };
-  const lines = [...best.rows].map((row) => [...row.cells].map((cell) => (cell.innerText || '').replace(/\s+/g, ' ').trim()).join('\t'));
-  return { ok: true, url: location.href, table: lines.join('\n'), rows: best.rows.length };
-})()`;
+const EXTRACT_TABLE = "(() => {\n  const rowsOf = (table) => [...(table.querySelectorAll('tr') || [])];\n  const tables = [...document.querySelectorAll('table')];\n  const wanted = ['笔记基础信息', '标题', '作品', '笔记', '播放', '观看', '点赞'];\n  const build = (table) => {\n    const rows = rowsOf(table);\n    const lines = rows.map((row) => [...row.cells].map((cell) => (cell.innerText || '').replace(/\\s+/g, ' ').trim()).join('\\t')).filter((line) => line.trim());\n    return lines;\n  };\n  let best = [];\n  for (const table of tables) {\n    const head = ((table.querySelector('thead') || table).innerText || '');\n    if (!wanted.some((word) => head.includes(word))) continue;\n    const lines = build(table);\n    if (lines.length > best.length) best = lines;\n  }\n  if (best.length < 2) {\n    return { ok: false, reason: 'TABLE_NOT_READY', rows: best.length, url: location.href, head: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 100) };\n  }\n  const hasNumber = best.slice(1).some((line) => /\\d/.test(line.split('\\t').slice(1).join(' ')));\n  if (!hasNumber) {\n    return { ok: false, reason: 'NO_NUMBERS', rows: best.length, url: location.href, first: best[1] ? best[1].slice(0, 60) : '' };\n  }\n  return { ok: true, url: location.href, table: best.join('\\n'), rows: best.length };\n})()";
 
 async function collect(config) {
   const platform = PLATFORMS[config.platform]
   if (!platform) throw new Error('不认识的平台：' + config.platform)
-  const child = await launchChrome(config, false)
+  const launched = await reuseOrLaunch(config, false)
   try {
     const tab = await openTab(config, platform.url)
     const cdp = new Cdp(tab.webSocketDebuggerUrl)
@@ -176,6 +172,9 @@ async function collect(config) {
       await sleep(1500)
     }
     cdp.close()
+    if (process.env.VQ_DEBUG) {
+      console.log('[collector] 抽取结果：' + JSON.stringify({ ok: extracted.ok, reason: extracted.reason, rows: extracted.rows, tableLen: String(extracted.table || '').length, head: extracted.head }))
+    }
     if (!extracted.ok) throw new Error('页面没读到表格（' + extracted.reason + '）：' + String(extracted.head || '').slice(0, 80))
     const response = await fetch(config.apiBase.replace(/\/+$/, '') + '/api/insights/ingest', {
       method: 'POST',
@@ -187,7 +186,8 @@ async function collect(config) {
     saveState({ ok: true, posts: body.posts, platform: config.platform, message: '' })
     return body
   } finally {
-    child.kill()
+    // 复用的实例不能杀（那是用户开着的登录窗口）；自己起的才清理
+    if (launched.child) launched.child.kill()
   }
 }
 

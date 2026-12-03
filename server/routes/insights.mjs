@@ -76,6 +76,8 @@ export function createInsightsRouter() {
             day: String(body?.day || todayKey()),
             followers: body?.followers,
             posts: body?.posts,
+            // r376：采集端可以直接发整张表（TSV），服务端用同一套列名解析
+            table: body?.table,
           })
           for (const [name, value] of Object.entries(CORS_HEADERS)) res.setHeader?.(name, value)
           sendJson(res, 200, { ok: true, ...result })
