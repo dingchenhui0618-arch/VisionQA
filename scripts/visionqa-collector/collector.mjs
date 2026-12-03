@@ -51,7 +51,19 @@ const PLATFORMS = {
     followersPattern: '(?:粉丝数?|粉丝)\s*[:：]?\s*(\d+(?:\.\d+)?(?:万|亿)?)',
     note: '账号当前 0 作品，抽取逻辑已接，等有作品验证',
   },
-  shipinhao: { label: '视频号', url: 'https://channels.weixin.qq.com/platform/post/list', ready: false, note: '登录窗口停在「视频号 · 助手」，需要扫码登录' },
+  shipinhao: {
+    label: '视频号',
+    url: 'https://channels.weixin.qq.com/platform/post/list',
+    mode: 'shadow-rows',
+    // 2026-12-03 实测：内容在 <wujie-app> 的 shadowRoot 里（body.innerText 只有 8 个字）
+    shadowHost: 'wujie-app',
+    rowSelector: '.post-list-body > *',
+    cellSelector: '.data-item',
+    // 视频号列表的 5 个数字没有文字标签（只有图标）：按列顺序 播放/点赞/评论/分享/收藏
+    columns: ['plays', 'likes', 'comments', 'shares', 'collects'],
+    ready: true,
+    note: '列顺序按「播放/点赞/评论/分享/收藏」推断，若对不上可调整 columns',
+  },
   youtube: { label: 'YouTube', url: 'https://studio.youtube.com', ready: false, note: '用户决定先不做' },
   x: { label: 'X', url: 'https://x.com/home', ready: false, note: '用户决定先不做（X 数据分析要 Premium）' },
 }
@@ -167,13 +179,25 @@ async function openTab(config, url) {
 // 页面里跑的取表脚本：把第一张「有表头」的 table 还原成 TSV（含表头），交给服务端解析
 const EXTRACT_TABLE = "(() => {\n  const rowsOf = (table) => [...(table.querySelectorAll('tr') || [])];\n  const tables = [...document.querySelectorAll('table')];\n  const wanted = ['笔记基础信息', '标题', '作品', '笔记', '播放', '观看', '点赞'];\n  const build = (table) => {\n    const rows = rowsOf(table);\n    const lines = rows.map((row) => [...row.cells].map((cell) => (cell.innerText || '').replace(/\\s+/g, ' ').trim()).join('\\t')).filter((line) => line.trim());\n    return lines;\n  };\n  let best = [];\n  for (const table of tables) {\n    const head = ((table.querySelector('thead') || table).innerText || '');\n    if (!wanted.some((word) => head.includes(word))) continue;\n    const lines = build(table);\n    if (lines.length > best.length) best = lines;\n  }\n  if (best.length < 2) {\n    return { ok: false, reason: 'TABLE_NOT_READY', rows: best.length, url: location.href, head: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 100) };\n  }\n  const hasNumber = best.slice(1).some((line) => /\\d/.test(line.split('\\t').slice(1).join(' ')));\n  if (!hasNumber) {\n    return { ok: false, reason: 'NO_NUMBERS', rows: best.length, url: location.href, first: best[1] ? best[1].slice(0, 60) : '' };\n  }\n  return { ok: true, url: location.href, table: best.join('\\n'), rows: best.length };\n})()";
 
+const EXTRACT_SHADOW_ROWS = "(() => {\n  const cfg = window.__VQ_SHADOW_CFG || {};\n  const host = document.querySelector(cfg.shadowHost || 'wujie-app');\n  const root = host && host.shadowRoot;\n  if (!root) return { ok: false, reason: 'NO_SHADOW', url: location.href };\n  const num = (v) => {\n    const m = String(v || '').replace(/[,\\s]/g, '').match(/(\\d+(?:\\.\\d+)?)(万|亿|w|k)?/i);\n    if (!m) return null;\n    const scale = ({ 万: 1e4, w: 1e4, 亿: 1e8, k: 1e3 }[(m[2] || '').toLowerCase()] || 1);\n    return Math.round(Number(m[1]) * scale);\n  };\n  const rows = [...root.querySelectorAll(cfg.rowSelector || '.post-list-body > *')];\n  const out = [];\n  for (const row of rows) {\n    const text = (row.textContent || '').replace(/\\s+/g, ' ').trim();\n    if (text.length < 8) continue;\n    const dateMatch = text.match(/\\d{4}[-/.年]\\d{1,2}[-/.月]\\d{1,2}/);\n    const title = text.replace(/\\d{4}[-/.年]\\d{1,2}[-/.月]\\d{1,2}.*$/, '').replace(/\\s+/g, ' ').trim().slice(0, 80);\n    if (!title) continue;\n    const cells = [...row.querySelectorAll(cfg.cellSelector || '.data-item')].map((cell) => num(cell.textContent));\n    const values = {};\n    (cfg.columns || []).forEach((field, index) => { values[field] = cells[index] ?? null });\n    if (!values.plays && !values.likes) continue;\n    out.push([\n      title,\n      dateMatch ? dateMatch[0].replace(/[/.年月]/g, '-').replace(/-+$/, '') : '',\n      values.plays ?? '',\n      values.likes ?? '',\n      values.comments ?? '',\n      values.shares ?? '',\n      values.collects ?? '',\n    ].join('\\t'));\n    if (out.length >= 200) break;\n  }\n  if (!out.length) return { ok: false, reason: 'NO_ROWS', url: location.href, head: (root.textContent || '').replace(/\\s+/g, ' ').slice(0, 100) };\n  const tsv = ['标题\\t发布时间\\t播放\\t点赞\\t评论\\t分享\\t收藏'].concat(out).join('\\n');\n  return { ok: true, url: location.href, table: tsv, rows: out.length };\n})()";
 const EXTRACT_ROWS = "(() => {\n  const num = (v) => {\n    const s = String(v || '').replace(/[,\\s]/g, '').match(/(\\d+(?:\\.\\d+)?)(万|亿|w|k)?/i);\n    if (!s) return null;\n    const scale = ({ 万: 1e4, w: 1e4, 亿: 1e8, k: 1e3 }[(s[2] || '').toLowerCase()] || 1);\n    return Math.round(Number(s[1]) * scale);\n  };\n  const field = (text, labels) => {\n    for (const label of labels) {\n      const m = String(text).match(new RegExp(label + '\\\\s*[:：]?\\\\s*(\\\\d+(?:\\\\.\\\\d+)?(?:万|亿)?)', 'i'));\n      if (m) return num(m[1]);\n      const m2 = String(text).match(new RegExp('(\\\\d+(?:\\\\.\\\\d+)?(?:万|亿)?)\\\\s*' + label, 'i'));\n      if (m2) return num(m2[1]);\n    }\n    return null;\n  };\n  const all = [...document.querySelectorAll('div, li, article')];\n  const rows = [];\n  for (const el of all) {\n    const text = (el.innerText || '').replace(/\\s+/g, ' ').trim();\n    if (text.length < 10 || text.length > 200) continue;\n    if (!/播放|观看|点赞|评论|收藏/.test(text)) continue;\n    let childSame = false;\n    for (const child of el.children) {\n      const ct = (child.innerText || '').replace(/\\s+/g, ' ').trim();\n      if (ct.length >= 10 && /播放|观看|点赞|评论|收藏/.test(ct)) { childSame = true; break; }\n    }\n    if (childSame) continue;\n    const dateMatch = text.match(/\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}/);\n    const title = text.replace(/\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}.*$/, '').replace(/\\s+/g, ' ').trim().slice(0, 80);\n    rows.push([\n      title,\n      dateMatch ? dateMatch[0].replace(/[/.]/g, '-') : '',\n      field(text, ['播放量', '播放', '观看']) ?? '',\n      field(text, ['点赞量', '点赞']) ?? '',\n      field(text, ['评论量', '评论']) ?? '',\n      field(text, ['收藏量', '收藏']) ?? '',\n    ].join('\\t'));\n    if (rows.length >= 200) break;\n  }\n  if (!rows.length) return { ok: false, reason: 'NO_ROWS', url: location.href, head: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 100) };\n  const tsv = ['标题\\t发布时间\\t播放\\t点赞\\t评论\\t收藏'].concat(rows).join('\\n');\n  return { ok: true, url: location.href, table: tsv, rows: rows.length };\n})()";
 
 async function readFromPage(cdp, url, platform) {
   await cdp.send('Page.navigate', { url })
   const deadline = Date.now() + 40000
   let last = { ok: false, reason: 'TIMEOUT' }
-  const expression = platform && platform.mode === 'rows' ? EXTRACT_ROWS : EXTRACT_TABLE
+  const expression = platform && platform.mode === 'shadow-rows' ? EXTRACT_SHADOW_ROWS
+    : (platform && platform.mode === 'rows' ? EXTRACT_ROWS : EXTRACT_TABLE)
+  if (platform && platform.mode === 'shadow-rows') {
+    await cdp.send('Runtime.evaluate', {
+      expression: 'window.__VQ_SHADOW_CFG = ' + JSON.stringify({
+        shadowHost: platform.shadowHost,
+        rowSelector: platform.rowSelector,
+        cellSelector: platform.cellSelector,
+        columns: platform.columns,
+      }),
+    })
+  }
   while (Date.now() < deadline) {
     await sleep(1500)
     const result = await cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
@@ -186,6 +210,7 @@ async function readFromPage(cdp, url, platform) {
 async function readFollowers(cdp, platform) {
   if (!platform.followersUrl || !platform.followersPattern) return null
   await cdp.send('Page.navigate', { url: platform.followersUrl })
+  let lastZero = null
   const deadline = Date.now() + 25000
   while (Date.now() < deadline) {
     await sleep(1500)
@@ -194,9 +219,12 @@ async function readFollowers(cdp, platform) {
       returnByValue: true,
     })
     const value = result.result?.value
-    if (value) return parseCount(value)
+    const parsed = value ? parseCount(value) : null
+    // 页面刚打开时「总粉丝数」可能还是 0（数据没回来）：读到 0 不算数，继续等到非 0 或超时
+    if (parsed && parsed > 0) return parsed
+    lastZero = parsed === null ? lastZero : parsed
   }
-  return null
+  return lastZero
 }
 
 function parseCount(value) {
@@ -208,7 +236,8 @@ function parseCount(value) {
 }
 
 async function collect(config, platformKey) {
-  const key = platformKey || config.platform
+  const key_ = platformKey || config.platform
+  const key = key_
   const platform = PLATFORMS[key]
   if (!platform) throw new Error('不认识的平台：' + key)
   if (!platform.ready) throw new Error(platform.label + ' 还没接通：' + (platform.note || '数据页尚未验证'))
@@ -227,9 +256,12 @@ async function collect(config, platformKey) {
     const followers = await readFollowers(cdp, platform)
     if (process.env.VQ_DEBUG) console.log('[collector] 粉丝：' + (followers === null ? '未读到' : followers))
     cdp.close()
+    // 一枚密钥只对应一个账号：按平台取各自的 key（老配置里只有一个 collectKey 时兜底用它）
+    const key = (config.keys && config.keys[key_]) || config.collectKey
+    if (!key) throw new Error('config.json 里没有 ' + key_ + ' 的采集密钥')
     const response = await fetch(config.apiBase.replace(/\/+$/, '') + '/api/insights/ingest', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + config.collectKey },
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
       body: JSON.stringify({ table: extracted.table, followers }),
     })
     const body = await response.json().catch(() => ({}))
@@ -296,7 +328,7 @@ try {
   }
   if (command === 'run') {
     const config = loadConfig()
-    if (!config.collectKey) throw new Error('config.json 里还没有 collectKey')
+    if (!config.collectKey && !(config.keys && Object.keys(config.keys).length)) throw new Error('config.json 里还没有采集密钥（collectKey 或 keys）')
     const arg = process.argv.find((item) => item.startsWith('--platform='))
     const wanted = arg ? arg.split('=')[1] : (config.platform || 'xhs')
     const keys = wanted === 'all' ? Object.keys(PLATFORMS).filter((key) => PLATFORMS[key].ready) : [wanted]

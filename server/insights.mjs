@@ -320,6 +320,15 @@ export async function ingest({ account, day = todayKey(), followers = null, post
           ' shares = excluded.shares, collects = excluded.collects, followers = excluded.followers',
       ).run(account.userId, account.id, post.id, String(day), item.plays, item.likes, item.comments, item.shares, item.collects, null)
     }
+    // 整表上报时粉丝是单独传的：这里要写账号级那一行，否则看板粉丝永远是「—」（r380 的坑）
+    const fans = num(followers)
+    if (fans !== null) {
+      ensureInsightSchema().prepare(
+        'INSERT INTO insight_snapshots (user_id, account_id, post_id, day, plays, likes, comments, shares, collects, followers)' +
+          ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)' +
+          ' ON CONFLICT(user_id, account_id, post_id, day) DO UPDATE SET followers = excluded.followers',
+      ).run(account.userId, account.id, '*', String(day), null, null, null, null, null, fans)
+    }
     account.lastIngestAt = now
     account.status = 'authorized'
     account.lastCollect = { at: now, ok: true, posts: touched.length, message: '采集端表格' }
