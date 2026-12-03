@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, Boxes, LayoutTemplate, RefreshCw, Sparkles } from 'lucide-react'
 import PageHead from '../components/PageHead'
 import type { Page } from '../domain/types'
+import type { ToastFn } from '../domain/toast'
 import { request } from '../api/client'
 import { getInsightOverview, type InsightOverview } from '../api/insights'
 import { listProjects } from '../api/projects'
@@ -21,7 +22,7 @@ const BUILTIN_REFERENCES = [
   { title: 'IP · 设定板', tag: '形象一致性', src: '/works/ip-sheet.jpg' },
 ]
 
-export function HomePage({ userName, onNavigate, onToast }: { userName: string; onNavigate: (page: Page) => void; onToast?: (message: string) => void }) {
+export function HomePage({ userName, onNavigate, onToast }: { userName: string; onNavigate: (page: Page) => void; onToast?: ToastFn }) {
   const [overview, setOverview] = useState<InsightOverview | null>(null)
   const [templates, setTemplates] = useState<TemplateRow[]>([])
   const [projects, setProjects] = useState<ProjectRow[]>([])

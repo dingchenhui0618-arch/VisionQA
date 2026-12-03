@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, CircleSlash, ScanLine, ShieldCheck } from 'lucide-react'
 import PageHead from '../components/PageHead'
+import type { ToastFn } from '../domain/toast'
 import {
   checkCompliance,
   PLATFORM_PROFILES,
@@ -23,7 +24,7 @@ const CONTENT_TYPES: { id: ComplianceContent; label: string }[] = [
 ]
 const ASPECTS = ['9:16', '16:9', '1:1', '3:4']
 
-export function CompliancePage({ onToast }: { onToast?: (message: string) => void }) {
+export function CompliancePage({ onToast }: { onToast?: ToastFn }) {
   const [platform, setPlatform] = useState<CompliancePlatform>('douyin')
   const [content, setContent] = useState<ComplianceContent>('video')
   const [title, setTitle] = useState('')
@@ -53,7 +54,7 @@ export function CompliancePage({ onToast }: { onToast?: (message: string) => voi
 
   const run = () => {
     if (!title.trim() && !script.trim()) {
-      onToast?.('先贴一段标题或口播文案再检查')
+      onToast?.('先贴一段标题或口播文案再检查', 'info')
       return
     }
     setDecided(null)
