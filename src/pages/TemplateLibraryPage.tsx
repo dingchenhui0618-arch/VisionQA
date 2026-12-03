@@ -596,8 +596,8 @@ export function TemplateLibraryPage({
                     </>
                   ) : isParsed(item) ? (
                     <>
-                      <span>{item.structure.length} 段脚本</span>
-                      <span>{item.storyboard.length} 个分镜</span>
+                      <span>{item.structure?.length ?? 0} 段脚本</span>
+                      <span>{item.storyboard?.length ?? 0} 个分镜</span>
                     </>
                   ) : (
                     <span>解析后才能改编与开作品</span>
@@ -800,7 +800,7 @@ export function TemplateLibraryPage({
                       <section className="drawer-section">
                         <div className="drawer-section-head">
                           <h3>脚本结构</h3>
-                          <span>{adapt ? adapt.structure.length : detail.structure.length} 段</span>
+                          <span>{adapt ? (adapt.structure?.length ?? 0) : (detail.structure?.length ?? 0)} 段</span>
                         </div>
                         {adapt ? (
                           <ol className="beat-list">

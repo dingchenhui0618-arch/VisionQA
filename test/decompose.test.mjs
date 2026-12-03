@@ -69,7 +69,7 @@ test('没有素材：解析直接抛错，不许产出空模板', () => {
 test('任务全流程：pending → parsing → ready，产出带来源与依据的模板', async () => {
   const created = await mod.createJob({ user, item: { id: 'radar-1', title: '爆款咖啡店探店', url: 'https://www.douyin.com/video/1', platform: 'douyin', platformLabel: '抖音' } })
   assert.equal(created.status, 'pending')
-  await mod.saveMaterials({ user, id: created.id, transcript: '别再买那种会漏的杯子了\n第二句' })
+  await mod.saveMaterials({ user, id: created.id, transcript: '别再买那种会漏的杯子了\n第二句', shotList: '1 | 开场特写 | 3s | 别再买会漏的杯子了 | 近景\n2 | 产品转 | 2s | 它其实很轻 | 全景' })
   const done = await mod.runJob({ user, id: created.id })
   assert.equal(done.status, 'ready')
   assert.ok(done.templateId.startsWith('tpl_'))
