@@ -7,6 +7,7 @@ import type { ToastFn } from '../domain/toast'
 import { request } from '../api/client'
 import { getInsightOverview, type InsightOverview } from '../api/insights'
 import { listProjects } from '../api/projects'
+import { CaseReel } from '../components/CaseReel'
 import '../styles/home.css'
 
 interface TemplateRow { id?: string; title?: string; name?: string; cover?: string; coverUrl?: string; platform?: string; kind?: string }
@@ -14,13 +15,7 @@ interface TemplateRow { id?: string; title?: string; name?: string; cover?: stri
 // 首页只需要「标题 / 阶段」这几项，用宽松类型，避免绑死 projects 的导出形状
 type ProjectRow = { id?: string; title?: string; name?: string; platform?: string; stage?: string }
 
-const BUILTIN_REFERENCES = [
-  { title: '餐饮 · 海报', tag: '竖版 9:16', src: '/works/burger-poster.jpg' },
-  { title: '餐饮 · 短片', tag: '15 秒成片', src: '/works/burger-film.jpg' },
-  { title: '坚果 · 短片', tag: '产品特写', src: '/works/nuts-film.jpg' },
-  { title: '猫咪 · 动效', tag: '角色动效', src: '/works/kitty-motion.jpg' },
-  { title: 'IP · 设定板', tag: '形象一致性', src: '/works/ip-sheet.jpg' },
-]
+
 
 export function HomePage({ userName, onNavigate, onToast }: { userName: string; onNavigate: (page: Page) => void; onToast?: ToastFn }) {
   const [overview, setOverview] = useState<InsightOverview | null>(null)
@@ -58,17 +53,7 @@ export function HomePage({ userName, onNavigate, onToast }: { userName: string; 
     accounts: overview?.kpis?.accounts ?? 0,
   }), [overview])
 
-  const references = useMemo(() => {
-    if (templates.length) {
-      return templates.filter((item) => item.title || item.name).map((item) => ({
-        key: String(item.id || item.title || item.name),
-        title: String(item.title || item.name),
-        tag: item.platform || item.kind || '模板',
-        src: item.cover || item.coverUrl || '',
-      }))
-    }
-    return BUILTIN_REFERENCES.map((item) => ({ key: item.title, ...item }))
-  }, [templates])
+
 
   return (
     <div className="vq-page vq-home">
@@ -105,22 +90,13 @@ export function HomePage({ userName, onNavigate, onToast }: { userName: string; 
 
       <section className="vq-home-section vq-home-in" aria-labelledby="vq-home-ref-title">
         <div className="vq-home-section-head">
-          <h2 id="vq-home-ref-title"><Sparkles size={16} aria-hidden="true" />模板参考</h2>
-          <span className="vq-home-section-note">内置参考，点一张就能拿去复刻</span>
-          <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => onNavigate('templates')}>
+          <h2 id="vq-home-ref-title"><Sparkles size={16} aria-hidden="true" />案例成片</h2>
+          <span className="vq-home-section-note">点一张看成片；想复刻就进模板库</span>
+          <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => { onNavigate('templates'); onToast?.('模板库里可以拿这些结构开一条复刻', 'info') }}>
             全部模板<ArrowUpRight size={14} />
           </button>
         </div>
-        <div className="vq-home-reel" role="list">
-          {references.map((item, index) => (
-            <button key={item.key} type="button" role="listitem" className="vq-home-ref" style={{ animationDelay: String(120 + index * 60) + 'ms' }}
-              onClick={() => { onNavigate('templates'); onToast?.('已跳到模板库：可以拿这张参考开一条复刻') }}>
-              {item.src ? <img src={item.src} alt="" loading="lazy" /> : <span className="vq-home-ref-blank" aria-hidden="true" />}
-              <span className="vq-home-ref-meta"><strong>{item.title}</strong><span>{item.tag}</span></span>
-              <span className="vq-home-ref-cta">复刻<ArrowUpRight size={13} aria-hidden="true" /></span>
-            </button>
-          ))}
-        </div>
+        <CaseReel height={360} />
       </section>
 
       <section className="vq-home-section vq-home-in" aria-labelledby="vq-home-work-title">
