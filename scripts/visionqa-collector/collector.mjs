@@ -118,7 +118,14 @@ async function launchChrome(config, foreground) {
     '--disable-features=Translate',
   ]
   if (!foreground) args.push('--headless=new')
-  const child = spawn(findChrome(config.chromePath), args, { stdio: 'ignore', detached: false })
+  // 登录窗口必须脱离本进程：collector 打完提示就退出，Chrome 得继续开着让用户登录。
+  // （r375 踩过：detached:false 时父进程一退出，Windows 上 Chrome 跟着没了，调试端口也就没了）
+  const child = spawn(findChrome(config.chromePath), args, {
+    stdio: 'ignore',
+    detached: Boolean(foreground),
+    windowsHide: !foreground,
+  })
+  if (foreground) child.unref()
   child.on('error', (error) => console.error('[collector] Chrome 启动失败：' + error.message))
   await waitForDebugPort(config.port)
   return child
