@@ -2468,3 +2468,37 @@ X 与 YouTube 按用户要求暂不做。
 导航：`视觉评审` → `合规评审`（route id 仍是 `review`，名字用户后续再定）；旧 ReviewPage 保留在代码里但不再挂入口。
 
 测试：`test/compliance.test.mjs` **7 条**（干净稿通过、平台红线、平台差异、导流、AI 标识与时长、反证、平台配置完整性）。
+
+## 四百一十、首页案例卷轴：登录页同款 ElasticReel + 成片视频（r385 / v0.9.353）
+
+2026-12-03。用户要求：① 模板参考区改成登录页左侧那套源码的样式；② 把 `E:\案例视频折光` 里的成片也放进来。
+
+**素材处理**（脚本 `tmp` 一次性，不入库，用仓库自带的 ffmpeg-static/ffprobe-static）：
+
+| 项 | 做法 |
+| --- | --- |
+| 源 | `E:\案例视频折光` 12 个文件：1 个原素材 + 11 支成片（共 182 MB） |
+| 封面 | 取时长 12% 处（避开片头黑帧），高度压到 720，JPEG q4（约 70 KB/张） |
+| 网页版 | H.264 CRF 31，高度 ≤720，AAC 96k，`+faststart`；**超过 45 秒的剪成 45 秒精彩段**（从 2 秒起，跳片头） |
+| 体积 | 11 支成片 + 封面 + manifest 合计 **30.4 MB**（放在 `public/works/films/`） |
+
+**页面改动**：
+
+1. 新增 `src/components/CaseReel.tsx`：lazy import 登录页那颗 `ElasticReel`（同一份原样移植的组件），
+   11 张封面作为卷轴卡片，`autoplay=sweep`、悬停放大、邻居变虚、`wheel=false`；
+2. 点一张卡片 → `onOpen` 打开播放器浮层（`<video controls autoPlay>`，整屏压暗 + 220ms 淡入，Esc/关闭按钮退出）；
+3. 首页那一段标题改成「案例成片 · 点一张看成片；想复刻就进模板库」，右边的「全部模板」还在；
+4. 原来的图片参考条与 `BUILTIN_REFERENCES` 一并删除（不再两套并存）。
+
+**生产实测**：
+
+```
+卷轴 canvas 1081 × 352（在跑）
+点中间那张 → 浮层出现：title「成片6 16:9」，videoSrc「/works/films/film-06.mp4」
+```
+
+![首页案例卷轴](docs/r385-home-films.png)
+
+![点开成片播放](docs/r385-film-modal.png)
+
+门禁：`design-grid` / `press-motion` / `modal-focus` 共 34 条全绿；构建产物里 `dist/works/films` 23 个文件 30.4 MB。
