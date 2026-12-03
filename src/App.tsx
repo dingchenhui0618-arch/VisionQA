@@ -1139,21 +1139,7 @@ function Workbench({
                     <div className="vq-sidebar-account-menu-meta">
                       <span className="vq-mono">{sessionKindLabel(session.user)}</span>
                     </div>
-                    {/* 余额也从这里能点开（r313）：右上角是第一入口，左下角这一处不藏起来 */}
-                    <div className="vq-sidebar-account-credits">
-                      <span>剩余积分</span>
-                      <strong>{topCredits.balance === null ? '—' : topCredits.balance}</strong>
-                      <button
-                        type="button"
-                        className="vq-button vq-button--sm"
-                        onClick={() => {
-                          setAccountMenuOpen(false)
-                          go('recharge')
-                        }}
-                      >
-                        充值
-                      </button>
-                    </div>
+
                     <button
                       type="button"
                       role="menuitem"
@@ -1274,21 +1260,23 @@ function Workbench({
               </span>
             ) : null}
             <ModelSwitch />
-            {/* r357：右上角常驻「充值」入口（用户报「按钮不见了」）——余额胶囊点开菜单，这里一步直达充值 */}
+            {/* r383：右上角只留一个「积分」胶囊——它既是余额显示，也是充值入口。
+               按即梦 / RunningHub / libtv 的通行做法：余额只有一个地方显示，头像菜单里不再重复。 */}
             {route.kind !== 'admin' ? (
               <button
                 type="button"
-                className="vq-button vq-button--primary vq-button--sm vq-topbar-recharge"
+                className="vq-topbar-credit"
                 onClick={openRecharge}
-                title={topCredits.balance === null ? '充值积分' : '余额 ' + topCredits.balance + ' 积分 · 点这里充值'}
+                title={topCredits.balance === null ? '积分余额读取中，点这里充值' : '余额 ' + topCredits.balance + ' 积分 · 点这里充值'}
               >
-                充值
+                <Wallet size={14} aria-hidden="true" />
+                <span className="vq-topbar-credit-num">{topCredits.balance === null ? '—' : topCredits.balance.toLocaleString('zh-CN')}</span>
+                <span className="vq-topbar-credit-unit">积分</span>
               </button>
             ) : null}
             {route.kind !== 'admin' ? (
               <AccountMenu
                 session={session}
-                credits={topCredits}
                 onOpenRecharge={openRecharge}
                 onOpenSettings={() => go('settings')}
                 onOpenHelp={openHelp}

@@ -3,7 +3,7 @@
 // 为什么放这里：用户报「积分余额要能一眼看到」，左下角那个入口太深。
 // 左下角的账号菜单仍然保留（也可以从那儿点开），两处读同一份余额，不各算一遍。
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, ChevronDown, Compass, LogOut, RefreshCw, Settings2, Wallet } from 'lucide-react'
+import { BookOpen, ChevronDown, Compass, LogOut, RefreshCw, Settings2 } from 'lucide-react'
 import { UserAvatar } from './UserAvatar'
 import { sessionKindLabel, type Session } from '../auth/session'
 import { accountIdentifier } from '../domain/account-label'
@@ -12,7 +12,6 @@ export type TopCredits = { balance: number | null; unit: string; loading: boolea
 
 export function AccountMenu({
   session,
-  credits,
   onOpenRecharge,
   onOpenSettings,
   onOpenHelp,
@@ -21,7 +20,6 @@ export function AccountMenu({
   onSignOut,
 }: {
   session: Session
-  credits: TopCredits
   onOpenRecharge: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
@@ -48,8 +46,8 @@ export function AccountMenu({
     }
   }, [open])
 
-  const balanceText =
-    credits.balance === null ? (credits.loading ? '余额读取中' : '余额未读到') : String(credits.balance) + ' ' + (credits.unit || '积分')
+  // r383：余额只在右上角那颗「积分」胶囊里显示（点它就是充值），菜单里不再重复
+  void onOpenRecharge
 
   const pick = (action: () => void) => () => {
     setOpen(false)
@@ -64,14 +62,11 @@ export function AccountMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        title={session.user.name + ' · ' + balanceText}
+        title={session.user.name}
       >
         <UserAvatar user={session.user} size={26} />
         <span className="vq-topbar-account-name">{session.user.name}</span>
-        <span className={'vq-credit-chip' + (credits.balance !== null && credits.balance <= 0 ? ' is-empty' : '')}>
-          <Wallet size={13} aria-hidden="true" />
-          {balanceText}
-        </span>
+
         <ChevronDown size={14} aria-hidden="true" className="vq-topbar-account-caret" />
       </button>
 
@@ -83,16 +78,6 @@ export function AccountMenu({
               <strong>{session.user.name}</strong>
               <span>{sessionKindLabel(session.user)}</span>
             </div>
-          </div>
-
-          <div className="vq-topbar-account-credits">
-            <div>
-              <span className="vq-topbar-account-credits-label">剩余积分</span>
-              <strong>{credits.balance === null ? '—' : credits.balance}</strong>
-            </div>
-            <button type="button" className="vq-button vq-button--primary vq-button--sm" onClick={pick(onOpenRecharge)}>
-              去充值
-            </button>
           </div>
 
           <div className="vq-menu-sep" />
