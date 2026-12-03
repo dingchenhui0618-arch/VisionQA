@@ -130,6 +130,10 @@ export function importInsightTable(id: string, table: string): Promise<{ ok: boo
   return request('/api/insights/accounts/' + encodeURIComponent(id) + '/import', { method: 'POST', body: JSON.stringify({ table }) })
 }
 
+export function setInsightFollowers(id: string, followers: number): Promise<{ ok: boolean; followers: number }> {
+  return request('/api/insights/accounts/' + encodeURIComponent(id) + '/followers', { method: 'POST', body: JSON.stringify({ followers }) })
+}
+
 export function collectInsights(): Promise<{ ok: boolean; results: { accountId: string; ok: boolean; posts?: number; message?: string }[] }> {
   return request('/api/insights/collect', { method: 'POST', body: JSON.stringify({}) })
 }

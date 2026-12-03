@@ -10,6 +10,7 @@ import {
   authorizeInsightAccount,
   collectInsights,
   importInsightTable,
+  setInsightFollowers,
   createInsightAccount,
   deleteInsightAccount,
   getInsightOverview,
@@ -63,12 +64,14 @@ function AccountCard({
   onAuthorize,
   onRevoke,
   onImport,
+  onSetFollowers,
 }: {
   account: InsightAccount
   onDelete: (account: InsightAccount) => void
   onAuthorize: (account: InsightAccount) => void
   onRevoke: (account: InsightAccount) => void
   onImport: (account: InsightAccount) => void
+  onSetFollowers: (account: InsightAccount) => void
 }) {
   return (
     <div className="vq-insight-account">
@@ -97,6 +100,9 @@ function AccountCard({
         <div><dt>互动率</dt><dd>{account.engagement === null ? DASH : account.engagement + '%'}</dd></div>
       </dl>
       <div className="vq-insight-account-actions">
+        <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => onSetFollowers(account)}>
+          补粉丝
+        </button>
         <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => onAuthorize(account)}>
           <KeyRound size={13} />
           {account.hasAuth ? '更新登录态' : '接入登录态'}
@@ -253,6 +259,11 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
   const [authBusy, setAuthBusy] = useState(false)
   const [authHint, setAuthHint] = useState('')
   const [collectBusy, setCollectBusy] = useState(false)
+  // r381：作品表加平台筛选 + 排序，卡上加「手动补粉丝」
+  const [postFilter, setPostFilter] = useState<string>('all')
+  const [postSort, setPostSort] = useState<'recent' | 'plays'>('recent')
+  const [fansFor, setFansFor] = useState<InsightAccount | null>(null)
+  const [fansInput, setFansInput] = useState('')
   // r372：表格导入（小红书这类接口有签名墙的平台，靠「复制后台表格 → 粘贴」）
   const [importFor, setImportFor] = useState<InsightAccount | null>(null)
   const [importText, setImportText] = useState('')
@@ -348,6 +359,21 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
     }
   }
 
+  const submitFollowers = async () => {
+    if (!fansFor) return
+    const value = Number(fansInput)
+    if (!Number.isFinite(value) || value < 0) { onToast?.('粉丝数要填非负整数'); return }
+    try {
+      await setInsightFollowers(fansFor.id, Math.round(value))
+      setFansFor(null)
+      setFansInput('')
+      await load()
+      onToast?.('粉丝数已记录')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '粉丝数没存上')
+    }
+  }
+
   const submitImport = async () => {
     if (!importFor || importBusy || !importText.trim()) return
     setImportBusy(true)
@@ -367,6 +393,16 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
   const kpis = overview?.kpis
   const accounts = overview?.accounts || []
   const posts = overview?.posts || []
+  // 平台筛选 + 排序（r381）：作品多了以后先按平台看，再按播放或时间排
+  const platformTabs = useMemo(() => {
+    const labels = Array.from(new Set(posts.map((item) => item.platformLabel)))
+    return labels.map((label) => ({ label, count: posts.filter((item) => item.platformLabel === label).length }))
+  }, [posts])
+  const visiblePosts = useMemo(() => {
+    const list = postFilter === 'all' ? posts.slice() : posts.filter((item) => item.platformLabel === postFilter)
+    if (postSort === 'plays') list.sort((a, b) => (b.plays ?? -1) - (a.plays ?? -1))
+    return list
+  }, [posts, postFilter, postSort])
 
   return (
     <div className="vq-page vq-insights">
@@ -437,6 +473,31 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
               </div>
             </div>
           ) : null}
+        </section>
+      ) : null}
+
+      {fansFor ? (
+        <section className="vq-insight-authorize" aria-label="手动补粉丝">
+          <div className="vq-insight-section-head">
+            <h3>给「{fansFor.nickname}」填粉丝数（{fansFor.platformLabel}）</h3>
+            <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => setFansFor(null)}>
+              <X size={14} />
+            </button>
+          </div>
+          <div className="vq-insight-downloads">
+            <input
+              className="vq-insight-fans-input"
+              type="number"
+              min={0}
+              value={fansInput}
+              onChange={(event) => setFansInput(event.target.value)}
+              placeholder="例如 17988"
+            />
+            <button type="button" className="vq-button vq-button--primary vq-button--sm" onClick={() => void submitFollowers()} disabled={!fansInput.trim()}>
+              存为今天
+            </button>
+            <span className="vq-insight-muted">平台页面读不到粉丝时用这个补；每天会记一条，能画趋势。</span>
+          </div>
         </section>
       ) : null}
 
@@ -540,6 +601,10 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
               onAuthorize={(item) => { setAuthFor(item); setAuthHint('') }}
               onRevoke={(item) => void clearAuth(item)}
               onImport={(item) => { setImportFor(item); setImportHint('') }}
+              onSetFollowers={(item) => {
+                setFansFor(item)
+                setFansInput(item.followers === null || item.followers === undefined ? '' : String(item.followers))
+              }}
             />
           ))}
         </section>
@@ -549,7 +614,33 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
         <section className="vq-insight-posts">
           <div className="vq-insight-section-head">
             <h2>已发布作品</h2>
-            <span className="vq-insight-muted">{posts.length} 条 · {kpis?.collectedPosts ?? 0} 条已采集</span>
+            <div className="vq-insight-filters">
+              <button
+                type="button"
+                className={'vq-insight-chip' + (postFilter === 'all' ? ' is-on' : '')}
+                onClick={() => setPostFilter('all')}
+              >
+                全部 <span>{posts.length}</span>
+              </button>
+              {platformTabs.map((tab) => (
+                <button
+                  key={tab.label}
+                  type="button"
+                  className={'vq-insight-chip' + (postFilter === tab.label ? ' is-on' : '')}
+                  onClick={() => setPostFilter(tab.label)}
+                >
+                  {tab.label} <span>{tab.count}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                className={'vq-insight-chip' + (postSort === 'plays' ? ' is-on' : '')}
+                onClick={() => setPostSort(postSort === 'plays' ? 'recent' : 'plays')}
+                title="切换排序：按最近采集 / 按播放"
+              >
+                {postSort === 'plays' ? '按播放 ↓' : '按最近'}
+              </button>
+            </div>
           </div>
           {posts.length === 0 ? (
             <p className="vq-insight-muted">账号接通后，采集端会把它发布的每条作品报上来；这里先空着。</p>
@@ -566,7 +657,7 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
                 </tr>
               </thead>
               <tbody>
-                {posts.map((post) => (
+                {visiblePosts.map((post) => (
                   <tr key={post.id} className="vq-insight-post-row">
                     <td>
                       <button type="button" className="vq-insight-post-title" onClick={() => setOpenPost(post)}>

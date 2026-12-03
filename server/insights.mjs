@@ -599,6 +599,25 @@ export async function authorizeByCookie({ userId, accountId, cookie, userAgent =
   return { ok: true, posts: probe.posts.length, followers: probe.followers ?? null }
 }
 
+/** 手动补粉丝（r381）：平台页面/接口都读不到粉丝时，让用户自己填一个，写当天账号级快照 */
+export async function setFollowersManual({ userId, accountId, followers, now = Date.now() } = {}) {
+  const store = await load()
+  const account = own(store.accounts, userId, accountId)
+  if (!account) throw fail(404, 'INSIGHT_ACCOUNT', '没有这个账号')
+  const value = num(followers)
+  if (value === null) throw fail(400, 'INSIGHT_FOLLOWERS', '粉丝数要是非负整数')
+  ensureInsightSchema()
+    .prepare(
+      'INSERT INTO insight_snapshots (user_id, account_id, post_id, day, plays, likes, comments, shares, collects, followers)' +
+        ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)' +
+        ' ON CONFLICT(user_id, account_id, post_id, day) DO UPDATE SET followers = excluded.followers',
+    )
+    .run(userId, account.id, '*', String(todayKey(new Date(now))), null, null, null, null, null, value)
+  account.status = 'authorized'
+  await persist(store)
+  return { ok: true, followers: value, day: todayKey(new Date(now)) }
+}
+
 /** 清掉登录态（用户点「清除」时立刻删密文，不保留任何副本） */
 export async function revokeCookie({ userId, accountId } = {}) {
   const store = await load()

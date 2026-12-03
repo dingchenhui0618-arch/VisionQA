@@ -498,3 +498,72 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* r381：作品表的平台筛选 chips 与排序切换 */
+.vq-insight-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.vq-insight-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+
+.vq-insight-chip:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.vq-insight-chip.is-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.vq-insight-chip span {
+  opacity: 0.7;
+}
+
+.vq-insight-fans-input {
+  width: 140px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+
+/* r381：卡片轻微抬起 + 边框回色，让「哪张卡被指向」更明确；过渡写进基类，悬停只改属性 */
+.vq-insight-account,
+.vq-insight-kpi {
+  transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+
+.vq-insight-account:hover,
+.vq-insight-kpi:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-raise);
+}
+
+/* 没数据的账号卡：右侧给一条淡色提示，别让人以为坏了 */
+.vq-insight-account-empty {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}
