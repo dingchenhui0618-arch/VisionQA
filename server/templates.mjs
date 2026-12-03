@@ -259,8 +259,19 @@ export async function createDecomposedTemplate({ user, item, structure, evidence
     durationSec: Number(item?.durationSec) || 0,
     hook: String(structure?.hook || ''),
     hookType: String(structure?.hookType || ''),
-    structure: Array.isArray(structure?.shots) ? structure.shots : [],
+    // structure = 脚本分段（模板库按「N 段脚本」显示），storyboard = 分镜（按「N 个分镜」显示）；
+    // 少写任何一个，模板库那两张卡片的 .length 就会抛错（r387 上线后实测踩到）
+    structure: String(structure?.script || '')
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean),
+    storyboard: Array.isArray(structure?.shots) ? structure.shots : [],
     script: String(structure?.script || ''),
+    frames: [],
+    analysis: { title: String(item?.title || ''), tags: [], reusableRules: [] },
+    projects: [],
+    projectCount: 0,
+    footprint: { siblings: [], siblingTotal: 0 },
     evidence: Array.isArray(evidence) ? evidence.slice(0, 12) : [],
     decomposeJobId: String(jobId || ''),
     owner,

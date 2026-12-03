@@ -82,6 +82,12 @@ test('任务全流程：pending → parsing → ready，产出带来源与依据
   assert.equal(template.decomposeJobId, done.id)
   assert.ok(template.hook.includes('别再买'))
   assert.ok(template.evidence.length >= 2, '依据要写口播与任务')
+  // 模板库按 structure.length / storyboard.length 渲染，缺一个就是白屏（r387 实测）
+  assert.ok(Array.isArray(template.structure) && template.structure.length >= 1, '要有脚本分段')
+  assert.equal(template.storyboard.length, 2, '分镜要原样带过去')
+  assert.ok(Array.isArray(template.frames), 'frames 必须是数组')
+  assert.ok(Array.isArray(template.projects), 'projects 必须是数组')
+  assert.ok(template.analysis && Array.isArray(template.analysis.reusableRules), 'analysis 要能被模板库读到')
 })
 
 test('缺素材就跑：failed 且写清原因，重试仍可继续（attempt 递增）', async () => {
