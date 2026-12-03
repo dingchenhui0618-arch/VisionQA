@@ -41,3 +41,13 @@ node scripts/visionqa-collector/collector.mjs status
 - **只读**：脚本只读页面表格与 `POST` 上报，不点任何发布/删除按钮；
 - **只在数据页有数据**：小红书「笔记管理」页不显示播放点赞，数据只在「数据看板 → 笔记数据」；
 - 抖音与 B站不需要它：那两个平台在**服务端**用登录态接口采集（更快、更稳）。
+
+## 平台与页面（2026-12-03 实测）
+
+| 平台 | 页面 | 抽取方式 | 状态 |
+| --- | --- | --- | --- |
+| 小红书 | `/statistics/data-analysis` + `/statistics/fans-data` | 表格 → TSV；粉丝正则「总粉丝数」 | ✅ 已出数（5 条 / 2,638 播放 / 96 粉） |
+| 快手 | `/article/manage/video` | 卡片行 → TSV（无 table） | ⚠️ 已接；账号当前 0 作品，页面无可读行（会明确报 NO_ROWS） |
+| 视频号 | `/platform/post/list` | 待验证 | ❌ 窗口停在登录壳（需要扫码） |
+| YouTube | Studio | — | ⏸ 用户决定先不做 |
+| X | `/home` | — | ⏸ 用户决定先不做（数据分析要 Premium） |
