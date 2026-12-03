@@ -18,12 +18,14 @@ import {
   Share2,
   Sparkles,
   Star,
+  Scissors,
 } from 'lucide-react'
 import { clearSearchHistory, coverSrc, formatCount, formatDuration, getHealth, getTakenOrigins, listSearchHistory, lookupLibrary, saveTemplate, searchMedia, toggleSearchFavorite } from '../api/radar'
 import type { LibraryMark, MediaItem, SearchHistoryEntry, TakenOrigins } from '../domain/radar'
 import { manualMediaItem } from '../domain/video-link'
 import { ago, stampTime } from '../domain/share'
 import { createProject } from '../api/projects'
+import { createDecomposeJob, runDecomposeJob, saveDecomposeMaterials } from '../api/decompose'
 import { ReplicateModal } from '../components/ReplicateModal'
 import { Select } from '../components/Select'
 import { CoverImage } from '../components/CoverImage'
@@ -151,6 +153,11 @@ export function RadarPage({ onToast, onOpenTemplates, onOpenTemplate, onOpenProj
   // 这一屏里哪几条已经在库里：按平台 id 认（链接带分享参数也认得出来），只读现查，不检索、不扣积分
   const [marks, setMarks] = useState<Record<string, LibraryMark>>({})
   const [savingId, setSavingId] = useState('')
+  // r387：拆解任务（雷达 → 任务 → 模板）
+  const [decomposeFor, setDecomposeFor] = useState<MediaItem | null>(null)
+  const [decomposeStage, setDecomposeStage] = useState('')
+  const [transcript, setTranscript] = useState('')
+  const [shotList, setShotList] = useState('')
   // 正在照哪条模板开作品：按钮当场写「正在建」，不给第二次点击再开一条
   const [workSaving, setWorkSaving] = useState('')
   // 积分：检索前告诉用户这一下花多少，检索后显示扣了多少、还剩多少
@@ -419,8 +426,60 @@ export function RadarPage({ onToast, onOpenTemplates, onOpenTemplate, onOpenProj
     [onToast, loadTaken, refreshMark],
   )
 
+  const submitDecompose = async () => {
+    if (!decomposeFor) return
+    setDecomposeStage('parsing')
+    try {
+      const created = await createDecomposeJob({
+        id: decomposeFor.id,
+        title: decomposeFor.title,
+        url: decomposeFor.url,
+        platform: decomposeFor.platform,
+        platformLabel: decomposeFor.platformLabel,
+        author: decomposeFor.author,
+        durationSec: Number(decomposeFor.durationSec) || 0,
+        stats: decomposeFor.stats as unknown as Record<string, number>,
+      })
+      if (transcript.trim() || shotList.trim()) {
+        await saveDecomposeMaterials(created.job.id, { transcript, shotList })
+      }
+      const done = await runDecomposeJob(created.job.id)
+      setDecomposeStage('ready')
+      onToast?.(done.job.status === 'ready' ? '拆解完成：模板已产出（带钩子、分镜与依据）' : '拆解任务已提交', 'ok')
+      setMarks((current) => ({ ...current, [decomposeFor.id]: current[decomposeFor.id] }))
+    } catch (caught) {
+      setDecomposeStage('failed')
+      onToast?.(caught instanceof Error ? caught.message : '拆解失败', 'fail')
+    }
+  }
+
   return (
     <div className="page page--radar">
+      {decomposeFor ? (
+        <section className="vq-decompose-panel" aria-label="拆解任务">
+          <div className="vq-decompose-head">
+            <h2>拆解「{decomposeFor.title}」</h2>
+            <button type="button" className="vq-button vq-button--ghost vq-button--sm" onClick={() => setDecomposeFor(null)}>关闭</button>
+          </div>
+          <p className="vq-decompose-hint">先把这条的口播文案或分镜表贴进来：任务会从 pending → parsing → ready，产出带钩子、分镜与拆解依据的模板。</p>
+          <label className="vq-decompose-field">
+            <span>口播 / 文案</span>
+            <textarea value={transcript} onChange={(event) => setTranscript(event.target.value)} rows={4} placeholder="粘贴这条片子说了什么（每行一句也行）" />
+          </label>
+          <label className="vq-decompose-field">
+            <span>分镜表（每行：镜号 | 镜头 | 时长 | 台词 | 备注）</span>
+            <textarea value={shotList} onChange={(event) => setShotList(event.target.value)} rows={4} placeholder={'1 | 开场特写 | 3s | 你有没有发现 | 近景'} />
+          </label>
+          <div className="vq-decompose-actions">
+            <button type="button" className="vq-button vq-button--primary vq-button--sm" onClick={() => void submitDecompose()} disabled={decomposeStage === 'parsing'}>
+              {decomposeStage === 'parsing' ? '拆解中…' : '保存素材并拆解'}
+            </button>
+            {decomposeStage === 'ready' ? <span className="vq-decompose-state is-ok">已完成，去模板库看看</span> : null}
+            {decomposeStage === 'failed' ? <span className="vq-decompose-state is-fail">没拆成：看提示补素材后重试</span> : null}
+          </div>
+        </section>
+      ) : null}
+
       <PageHead
         kicker="找爆款 / RADAR"
         title="爆款雷达"
@@ -793,6 +852,14 @@ export function RadarPage({ onToast, onOpenTemplates, onOpenTemplate, onOpenProj
                       <BookmarkPlus size={13} />{savingId === item.id ? '加入中' : '加入模板库'}
                     </button>
                   )}
+                  {/* r387：拆解任务化——这张卡片的「拆解」先把任务建起来，再粘素材，跑完产出模板 */}
+                  <button
+                    className="vq-button vq-button--ghost vq-button--sm"
+                    title="建一个拆解任务：粘口播/分镜，状态可见，产出可直接复用"
+                    onClick={() => { setDecomposeFor(item); setDecomposeStage(''); setTranscript(''); setShotList('') }}
+                  >
+                    <Scissors size={13} />拆解
+                  </button>
                   {/* 一张卡片只有一个主按钮：已经在库里、下一步清楚的，主按钮是「往下做」，复刻降成次要动作 */}
                   <button
                     className={'vq-button vq-button--sm ' + (mark && entry ? 'vq-button--ghost' : 'vq-button--primary')}

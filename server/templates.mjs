@@ -237,6 +237,47 @@ export async function getTemplate(id, user = null) {
   return list.find((item) => item.id === id && canAccess(item, user)) || null
 }
 
+
+// r387：拆解任务落成模板（structure = 拆解产物）。和 saved 的差别是：saved 只有链接+互动数据，
+// 这一条带 hook / shots / script 与「拆解依据（evidence）」，供雷达→模板这条链路显示完成度。
+export async function createDecomposedTemplate({ user, item, structure, evidence = [], jobId = '', now = new Date().toISOString() }) {
+  const list = await loadAll()
+  const owner = user ? String(user.id || user.email || '') : ''
+  const template = {
+    id: 'tpl_' + randomUUID().slice(0, 8),
+    kind: 'decomposed',
+    title: String(item?.title || structure?.title || '未命名拆解'),
+    contentType: String(structure?.contentType || '短视频'),
+    tags: Array.isArray(structure?.tags) ? structure.tags.slice(0, 8) : [],
+    platform: String(item?.platform || 'douyin'),
+    platformLabel: String(item?.platformLabel || ''),
+    sourceUrl: String(item?.url || ''),
+    sourceId: String(item?.id || ''),
+    author: String(item?.author || ''),
+    publishedAt: String(item?.publishedAt || ''),
+    stats: item?.stats || { plays: 0, likes: 0, comments: 0, shares: 0, collects: 0 },
+    durationSec: Number(item?.durationSec) || 0,
+    hook: String(structure?.hook || ''),
+    hookType: String(structure?.hookType || ''),
+    structure: Array.isArray(structure?.shots) ? structure.shots : [],
+    script: String(structure?.script || ''),
+    evidence: Array.isArray(evidence) ? evidence.slice(0, 12) : [],
+    decomposeJobId: String(jobId || ''),
+    owner,
+    ownerId: owner,
+    createdAt: now,
+    updatedAt: now,
+    decomposeStatus: 'ready',
+    versions: [{ at: now, note: '拆解完成' }],
+  }
+  // 同一条来源已经有「待解析的 saved」就升级它，避免雷达里出现两条同一内容
+  const savedIndex = list.findIndex((entry) => entry.kind === 'saved' && owner && String(entry.ownerId || entry.owner || '') === owner && entry.sourceId && entry.sourceId === template.sourceId)
+  if (savedIndex >= 0) list.splice(savedIndex, 1)
+  list.unshift(template)
+  await persist(list)
+  return template
+}
+
 export async function createTemplate({ item, meta, analysis, frames, jobId, user = null, shared = false }) {
   const list = await loadAll()
   const id = 'tpl_' + randomUUID().slice(0, 8)
