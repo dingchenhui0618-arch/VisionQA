@@ -2274,3 +2274,32 @@ GET https://creator.douyin.com/aweme/v1/creator/user/info/
 ④ 服务端复刻 x-s 签名——技术上可行但算法常改、条款风险高，不建议。
 
 测试：insights 单测 **18 条**（新增表格解析与「重复导入不翻倍」两条）。
+
+## 四百零四、本机采集代理上线：小红书接通（r375–r377 / v0.9.346）
+
+2026-12-03。用户先问「麦田的小红书用什么」，读了 `CzzzzzzJ/mdldm-maitian` 源码后的结论：
+**麦田没有复刻签名**，它是「本地专用 Chrome（CDP）+ 读已渲染 DOM」，`AGENTS.md` 写着「小红书只读已渲染内容，不在页面里直接调它的接口」。
+
+于是按同一形态落地 `scripts/visionqa-collector/`：
+
+```
+node collector.mjs login    # 打开专用 Chrome（独立 profile），登录一次
+node collector.mjs run      # 无头模式跑同一 profile → 打开「数据看板 → 笔记数据」→ 读表格 → POST /api/insights/ingest
+```
+
+服务端配套：`ingest` 接受**整表 TSV**，用与「导入表格」同一套 `parseInsightTable`（列名规则只维护一处）。
+
+**真机结果（用户账号）**：小红书 5 条作品、播放 2,638、互动率 5.8%；抖音 69 条 / 10,825 播放 /
+粉丝 17,984（今日 -2）；B站 0 条（账号本身没有稿件）。看板三张卡 + 74 行作品表。
+
+**这一轮踩的三个坑（都修了）**：
+
+1. 登录窗口被父进程带走（Windows）：`spawn` 改 `detached + unref`；
+2. 路由漏传 `table` 字段，采集器整表上报被当成空请求（「已上报 0 条」）：补进路由；
+3. **粉丝读不到时写 null 覆盖了昨天的 17,987**，看板粉丝从数字变「—」：改成「只有真读到才落库」。
+
+**自动化**：Windows 计划任务「VisionQA 小红书采集」，每天 10:00 / 18:00 跑一次（复用已登录 profile；窗口关着时自动起无头 Chrome）。
+
+![三平台看板](docs/r376-three-platforms.png)
+
+测试：insights **21 条**（整表上报、重复不翻倍、观看≠曝光、外部写入可见）。
