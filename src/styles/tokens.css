@@ -44,8 +44,8 @@
   --surface: #fbfbfb;
   --surface-raised: #ffffff;
   --ink: #111111;
-  --muted: #5d5d5d;
-  --faint: #6f6f6f;
+  --muted: #494949;
+  --faint: #5c5c5c;
   --line: rgba(17, 17, 17, 0.1);
   --line-strong: rgba(17, 17, 17, 0.2);
   --line-faint: rgba(17, 17, 17, 0.06);
@@ -91,7 +91,8 @@
   --text-xl: 21px;
   --text-2xl: 29px;
   --text-3xl: 40px;
-  --weight-light: 300;
+  /* r382：300 在大号数字与大标题上像「没墨」，抬到 400；再轻的层级用颜色差，不靠字重 */
+  --weight-light: 400;
   --weight-normal: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
@@ -173,7 +174,10 @@ html, body { font-family: var(--font-ui); }
    我们只自托管了正体（Figtree 与阿里巴巴普惠体 3.0 都没有斜体字面），浏览器会拿正体硬掰出
    「斜着的字」，中文尤其难看。这里改成直体：需要强调靠字重，不靠倾斜。 */
 em, i { font-style: normal; }
-body { -webkit-font-smoothing: antialiased; text-rendering: auto; }
+/* r382：用户反馈「整个内部页面的字淡淡的，像没墨」。
+   根因是这一行：-webkit-font-smoothing: antialiased 会把 Windows 的次像素渲染换成灰度抗锯齿，
+   1x 屏上的中文与细笔画明显变细、变灰。删掉它，交回系统默认（ClearType/次像素）。 */
+body { text-rendering: auto; }
 button, input, select, textarea { font-family: inherit; }
 /* r336：原生输入框的焦点环（边框转墨 + 柔光）跟着走 120ms，与全站按钮同一手感。
    只写 input/select/textarea —— 不能把 button 一起写进来：tag 选择器的权重（0,0,1）压过
