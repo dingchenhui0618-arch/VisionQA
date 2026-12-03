@@ -2303,3 +2303,38 @@ node collector.mjs run      # 无头模式跑同一 profile → 打开「数据�
 ![三平台看板](docs/r376-three-platforms.png)
 
 测试：insights **21 条**（整表上报、重复不翻倍、观看≠曝光、外部写入可见）。
+
+## 四百零五、视频号接通 + 多平台密钥隔离（r378–r380 / v0.9.347）
+
+2026-12-03。用户要求「都取」。这一轮做了三件事：
+
+**① 小红书粉丝**：`/statistics/fans-data` 的「总粉丝数」→ 96（新增 13 / 流失 0）。
+
+**② 视频号**（用户点名的 `channels.weixin.qq.com/platform/post/list`）：
+内容不在普通 DOM 里——页面用 **wujie 微前端**，真实内容在 `<wujie-app>` 的 **shadowRoot**（`body.innerText` 只有 8 个字，
+`shadowRoot.textContent` 有 2.9 MB）。于是采集器加了 `shadow-rows` 模式：进 shadowRoot，按 `.post-list-body > *` 取行、
+`.data-item` 取 5 个数字列（播放/点赞/评论/分享/收藏，无文字标签，按列序推断）。真机读到 **2 条作品 / 100,269 播放**。
+
+**③ 一个设计错误（自己踩的，已修）**：采集器原来只有**一枚密钥**，视频号的数据被写进了小红书账号
+（小红书一度显示 7 条 / 102,907 播放）。修法：`config.json` 改成 `keys: { xhs, shipinhao, kuaishou }` 按平台取密钥，
+并把误入小红书账号的 2 条视频号作品连同快照删掉。
+
+**④ 另一个真 bug**：整表上报路径把 `followers` 丢了（只写作品行、没写账号级那一行），
+所以小红书粉丝一直显示「—」。修完补写账号级快照，现在是 **96**。
+
+看板现状（5 张卡）：
+
+| 平台 | 作品 | 播放 | 粉丝 |
+| --- | --- | --- | --- |
+| 抖音 | 69 | 10,828 | 17,984 |
+| 小红书 | 5 | 2,640 | 96 |
+| 视频号 | 2 | 100,269 | — |
+| B站 | 0 | — | 0 |
+| 快手 | 0 | — | — |
+
+![五平台看板](docs/r380-five-platforms.png)
+
+快手：已登录、代码已接（`/article/manage/video` 卡片行），但账号 0 作品，跑起来会明确报 `NO_ROWS`。
+X 与 YouTube 按用户要求暂不做。
+
+测试：insights **21 条**；`tsc -b` 0、`oxlint` 0 error。
