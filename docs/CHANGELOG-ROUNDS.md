@@ -2542,3 +2542,42 @@ template: kind=decomposed · hook=「你有没有发现」· hookType=提问/警
 全量 **2428 / 2428** 绿。
 
 ![模板库里的拆解产物](docs/r387-templates.png)
+
+## 四百一十二、图片模型展开成四项（用户选 B / r388 / v0.9.358）
+
+2026-12-03。用户看完画布与平台的模型差异后选 B：**平台也把三个 GPT-Image 展开给用户选**。
+
+**改前**：平台对外只有一个显示模型 `visionqa-image`，底下三条通道（2.6 / 2.5 / 2）按便宜优先自动兜底；
+画布那边写着 `gpt-image-2.6 / 2.5 / 2`，所以同一个东西两个名字，看着像两套。
+
+**改后（`server/media-models.mjs`）**：
+
+| 下拉项 | id | 通道 | 单价（积分/张） | 标记 |
+| --- | --- | --- | --- | --- |
+| VisionQA通用图片模型（自动） | `visionqa-image` | 2.6 → 2.5 → 2 | 3 | 未真调 |
+| GPT-Image 2.6（新 · 最便宜） | `gpt-image-2.6` | 只走它自己 | 3 | 未真调 |
+| GPT-Image 2.5 | `gpt-image-2.5` | 只走它自己 | 4 | 未真调 |
+| GPT-Image 2（已验证） | `gpt-image-2` | 只走它自己 | 4 | 已验证 |
+
+要点：**固定档不再偷偷换模型**（以前指名 `gpt-image-2` 也会被换成最便宜的 2.6，这就是「同一个提示词出片风格漂」的根因之一）。
+新增 `DISPLAY_CHAINS` 一张表：显示模型 → 通道链；`chainFor(kind, display)` 与 `resolveSelection` 的 `chain` 都认这张表。
+
+**生产实测**（`/api/media/models` 真返回）：
+
+```
+defaults: { image: 'visionqa-image', video: 'visionqa-video' }
+image: visionqa-image(channels 3, 3 积分) · gpt-image-2.6(1, 3) · gpt-image-2.5(1, 4) · gpt-image-2(1, 4, verified)
+```
+
+快捷创作的「模型」胶囊打开后是这四项（生产 DOM 读下来的菜单项）：
+
+```
+VisionQA通用图片模型 · 未真调 | GPT-Image 2.6（新 · 最便宜）· 未真调 | GPT-Image 2.5 · 未真调 | GPT-Image 2（已验证）
+```
+
+![图片模型四项](docs/r388-image-models.png)
+
+**测试**：新增 `test/media-models-b.test.mjs` **5 条**（四项顺序、固定档链只有一条、价钱与验过标记、默认仍是自动档、视频不被带跑）；
+并同步了三条旧断言（模型清单从 1 项变 4 项、指名 gpt-image-2 就按它自己的价扣费、上游 multipart 真的发 gpt-image-2）。全量 **2433 / 2433** 绿。
+
+画布侧仍是它自己的三个名字与「便宜优先」链——要不要也改成显式选择，等用户确认。
