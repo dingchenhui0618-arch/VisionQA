@@ -1,0 +1,271 @@
+/* 发布合规评审（r384）：克制但要有「判定出手」的动效。
+   间距只走 4/8/12/16/24/32；圆角只用 6/10/14/20/24/999。 */
+
+.vq-compliance {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.vq-compliance-form {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.vq-compliance-row {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.vq-compliance-label {
+  font-size: var(--text-2xs);
+  color: var(--muted);
+}
+
+.vq-compliance-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.vq-compliance-chip {
+  height: 32px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+
+.vq-compliance-chip:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.vq-compliance-chip.is-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.vq-compliance-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.vq-compliance-field input,
+.vq-compliance-field select,
+.vq-compliance-field textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.vq-compliance-field textarea {
+  resize: vertical;
+}
+
+.vq-compliance-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.vq-compliance-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.vq-compliance-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.vq-compliance-hint {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}
+
+/* 判定面板：出现时从下往上 8px 淡入，颜色随结论变 */
+.vq-compliance-report {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  animation: vq-compliance-in 260ms var(--ease-out) both;
+}
+
+@keyframes vq-compliance-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vq-compliance-report {
+    animation: none;
+  }
+}
+
+.vq-compliance-verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.vq-compliance-verdict h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-medium);
+}
+
+.vq-compliance-verdict p {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.vq-compliance-verdict-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.vq-compliance-count {
+  margin-left: auto;
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}
+
+.vq-compliance-report.tone-pass {
+  border-color: color-mix(in oklch, var(--pass) 45%, var(--line-strong));
+}
+
+.vq-compliance-report.tone-warn {
+  border-color: color-mix(in oklch, var(--warn) 45%, var(--line-strong));
+}
+
+.vq-compliance-report.tone-fail {
+  border-color: color-mix(in oklch, var(--fail) 45%, var(--line-strong));
+}
+
+.vq-compliance-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vq-compliance-item {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.vq-compliance-item.level-block {
+  border-left: 3px solid var(--fail);
+}
+
+.vq-compliance-item.level-fix {
+  border-left: 3px solid var(--warn);
+}
+
+.vq-compliance-item-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.vq-compliance-badge {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-2xs);
+}
+
+.vq-compliance-badge.level-block {
+  background: var(--fail-soft);
+  color: var(--fail);
+}
+
+.vq-compliance-badge.level-fix {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.vq-compliance-detail {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.vq-compliance-fix {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--pass);
+}
+
+.vq-compliance-basis {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}
+
+.vq-compliance-empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.vq-compliance-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.vq-compliance-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.vq-compliance-actions .vq-button.is-chosen {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .vq-compliance-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

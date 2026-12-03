@@ -38,8 +38,8 @@ import { UserAvatar } from './components/UserAvatar'
 import { setWorkflowEnabled } from './domain/features'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { PageSkeleton } from './components/PageSkeleton'
-import ReviewPage from './pages/ReviewPage'
-import { OverviewPage } from './pages/OverviewPage'
+import { HomePage } from './pages/HomePage'
+import { CompliancePage } from './pages/CompliancePage'
 import ProjectsPage from './pages/ProjectsPage'
 import ProjectPage from './pages/ProjectPage'
 import { RunsPage } from './pages/RunsPage'
@@ -855,16 +855,9 @@ function Workbench({
         )
       case 'overview':
         return (
-          <OverviewPage
+          <HomePage
             userName={session.user.name}
-            onCreateCanvas={() => void createCanvasProject()}
             onNavigate={go}
-            onOpenCanvas={(canvasId) => navigate({ kind: 'page', page: 'board', boardId: canvasId })}
-            // 交出去的清单点一行（v0.9.140）：带着那条交付记录过去，作品页的档案直接落在那一版上
-            onOpenProject={(projectId, deliveryId) =>
-              navigate({ kind: 'page', page: 'projects', projectId, ...(deliveryId ? { deliveryId } : {}) })
-            }
-            onOpenGuide={() => setGuideOpen(true)}
             onToast={notify}
           />
         )
@@ -898,22 +891,9 @@ function Workbench({
       case 'local':
         return <LocalWorkspacePage />
       case 'review':
-        return (
-          <ReviewPage
-            key={route.projectId || 'review'}
-            projectId={route.projectId}
-            reviewId={route.reviewId}
-            onOpenProject={(projectId) => navigate({ kind: 'page', page: 'projects', projectId })}
-            // 评完能直接回工作流改这段结构（r251）：只有这条作品接了工作流时结果页才给这个出口
-            onOpenFlow={(flowId) => navigate({ kind: 'page', page: 'canvas', flowId })}
-            onOpenReview={(reviewId) => navigate({ kind: 'page', page: 'review', reviewId })}
-            onReviewProject={(projectId) => navigate({ kind: 'page', page: 'review', projectId })}
-            onClearReview={() => navigate({ kind: 'page', page: 'review' })}
-            onOpenProjects={() => navigate({ kind: 'page', page: 'projects' })}
-            // 存成模板之后直接落到那一条上（r253）：新模板在库里哪一页都不用自己找
-            onOpenTemplate={(templateId) => navigate({ kind: 'page', page: 'templates', templateId })}
-          />
-        )
+        // r384：这一屏从「视觉评审」改成「发布合规评审」——只判定能不能发，发不发由用户决定。
+        // 旧的 ReviewPage 保留在代码里（评审记录、契约没删），但不再挂在导航上。
+        return <CompliancePage onToast={notify} />
       case 'settings':
         return <SettingsPage session={session} onSignOut={onSignOut} onSwitchAccount={onSwitchAccount} />
       default:

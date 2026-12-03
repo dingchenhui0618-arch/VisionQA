@@ -1,0 +1,303 @@
+/* 工作台首页（r384）：三段式 + 克制的进场动效。
+   动效只用 opacity/transform，不动布局；prefers-reduced-motion 时全关。 */
+
+.vq-home {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.vq-home-in {
+  animation: vq-home-in 420ms var(--ease-out) both;
+}
+
+@keyframes vq-home-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vq-home-in,
+  .vq-home-ref,
+  .vq-home-work {
+    animation: none !important;
+  }
+}
+
+.vq-home-hero {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.vq-home-error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--fail-soft);
+  color: var(--fail);
+  font-size: var(--text-sm);
+}
+
+.vq-home-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.vq-home-fact {
+  display: grid;
+  gap: 2px;
+}
+
+.vq-home-fact span {
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}
+
+.vq-home-fact strong {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.vq-home-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.vq-home-kpi {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  text-align: left;
+  transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+
+.vq-home-kpi span {
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}
+
+.vq-home-kpi strong {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.vq-home-kpi.is-action {
+  cursor: pointer;
+  border-style: dashed;
+}
+
+.vq-home-kpi:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+}
+
+/* ---------- 模板参考条：横向滑动 + 悬停放大 ---------- */
+.vq-home-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.vq-home-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.vq-home-section-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+
+.vq-home-section-note {
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}
+
+.vq-home-section-head .vq-button {
+  margin-left: auto;
+}
+
+.vq-home-reel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(160px, 1fr);
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.vq-home-ref {
+  position: relative;
+  display: grid;
+  align-content: end;
+  aspect-ratio: 9 / 13;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  overflow: hidden;
+  cursor: pointer;
+  scroll-snap-align: start;
+  animation: vq-home-in 360ms var(--ease-out) both;
+  transition: transform 220ms var(--ease-out), border-color var(--dur-1) var(--ease-out), box-shadow 220ms var(--ease-out);
+}
+
+.vq-home-ref img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vq-home-ref-blank {
+  position: absolute;
+  inset: 0;
+  background: var(--line-faint);
+}
+
+.vq-home-ref-meta {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
+  color: #ffffff;
+}
+
+.vq-home-ref-meta strong {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.vq-home-ref-meta span {
+  font-size: var(--text-2xs);
+  opacity: 0.85;
+}
+
+.vq-home-ref-cta {
+  position: absolute;
+  right: var(--space-3);
+  top: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  font-size: var(--text-2xs);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+
+.vq-home-ref:hover {
+  transform: translateY(-3px) scale(1.015);
+  border-color: var(--ink);
+  box-shadow: var(--shadow-raise);
+}
+
+.vq-home-ref:hover .vq-home-ref-cta,
+.vq-home-ref:focus-visible .vq-home-ref-cta {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ---------- 我的作品 / 我的资产 ---------- */
+.vq-home-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.vq-home-col {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.vq-home-works {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vq-home-work {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  animation: vq-home-in 320ms var(--ease-out) both;
+  transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+
+.vq-home-work:hover {
+  border-color: var(--line-strong);
+  transform: translateX(2px);
+}
+
+.vq-home-work strong {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.vq-home-work span {
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}
+
+.vq-home-empty {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5, 24px);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.vq-home-empty p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.vq-home-empty-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+@media (max-width: 980px) {
+  .vq-home-facts,
+  .vq-home-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vq-home-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
