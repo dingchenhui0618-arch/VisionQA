@@ -42,11 +42,18 @@ const PLATFORMS = {
     followersPattern: '总粉丝数\\s*(\\d+(?:\\.\\d+)?(?:万|亿)?)',
     ready: true,
   },
-  // 下面四个的「数据页」还没有在真实登录态下验证过：先登记，验证后再把 ready 改成 true。
-  kuaishou: { label: '快手', url: 'https://cp.kuaishou.com/profile', ready: false, note: '作品列表页还没验证出可读表格' },
-  shipinhao: { label: '视频号', url: 'https://channels.weixin.qq.com/platform/post/list', ready: false, note: '内容管理页还没验证' },
-  youtube: { label: 'YouTube', url: 'https://studio.youtube.com', ready: false, note: 'Studio 内容页要频道 id，且表格是虚拟列表' },
-  x: { label: 'X', url: 'https://x.com/home', ready: false, note: 'X 的数据分析要付费订阅，普通账号没有逐条数据' },
+  // 快手：作品管理页是卡片列表（没有 table），用「重复行 + 标签数字」抽取；账号当前 0 作品，待有作品再验证。
+  kuaishou: {
+    label: '快手',
+    url: 'https://cp.kuaishou.com/article/manage/video',
+    mode: 'rows',
+    ready: true,
+    followersPattern: '(?:粉丝数?|粉丝)\s*[:：]?\s*(\d+(?:\.\d+)?(?:万|亿)?)',
+    note: '账号当前 0 作品，抽取逻辑已接，等有作品验证',
+  },
+  shipinhao: { label: '视频号', url: 'https://channels.weixin.qq.com/platform/post/list', ready: false, note: '登录窗口停在「视频号 · 助手」，需要扫码登录' },
+  youtube: { label: 'YouTube', url: 'https://studio.youtube.com', ready: false, note: '用户决定先不做' },
+  x: { label: 'X', url: 'https://x.com/home', ready: false, note: '用户决定先不做（X 数据分析要 Premium）' },
 }
 
 function findChrome(configured) {
@@ -160,13 +167,16 @@ async function openTab(config, url) {
 // 页面里跑的取表脚本：把第一张「有表头」的 table 还原成 TSV（含表头），交给服务端解析
 const EXTRACT_TABLE = "(() => {\n  const rowsOf = (table) => [...(table.querySelectorAll('tr') || [])];\n  const tables = [...document.querySelectorAll('table')];\n  const wanted = ['笔记基础信息', '标题', '作品', '笔记', '播放', '观看', '点赞'];\n  const build = (table) => {\n    const rows = rowsOf(table);\n    const lines = rows.map((row) => [...row.cells].map((cell) => (cell.innerText || '').replace(/\\s+/g, ' ').trim()).join('\\t')).filter((line) => line.trim());\n    return lines;\n  };\n  let best = [];\n  for (const table of tables) {\n    const head = ((table.querySelector('thead') || table).innerText || '');\n    if (!wanted.some((word) => head.includes(word))) continue;\n    const lines = build(table);\n    if (lines.length > best.length) best = lines;\n  }\n  if (best.length < 2) {\n    return { ok: false, reason: 'TABLE_NOT_READY', rows: best.length, url: location.href, head: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 100) };\n  }\n  const hasNumber = best.slice(1).some((line) => /\\d/.test(line.split('\\t').slice(1).join(' ')));\n  if (!hasNumber) {\n    return { ok: false, reason: 'NO_NUMBERS', rows: best.length, url: location.href, first: best[1] ? best[1].slice(0, 60) : '' };\n  }\n  return { ok: true, url: location.href, table: best.join('\\n'), rows: best.length };\n})()";
 
-async function readFromPage(cdp, url) {
+const EXTRACT_ROWS = "(() => {\n  const num = (v) => {\n    const s = String(v || '').replace(/[,\\s]/g, '').match(/(\\d+(?:\\.\\d+)?)(万|亿|w|k)?/i);\n    if (!s) return null;\n    const scale = ({ 万: 1e4, w: 1e4, 亿: 1e8, k: 1e3 }[(s[2] || '').toLowerCase()] || 1);\n    return Math.round(Number(s[1]) * scale);\n  };\n  const field = (text, labels) => {\n    for (const label of labels) {\n      const m = String(text).match(new RegExp(label + '\\\\s*[:：]?\\\\s*(\\\\d+(?:\\\\.\\\\d+)?(?:万|亿)?)', 'i'));\n      if (m) return num(m[1]);\n      const m2 = String(text).match(new RegExp('(\\\\d+(?:\\\\.\\\\d+)?(?:万|亿)?)\\\\s*' + label, 'i'));\n      if (m2) return num(m2[1]);\n    }\n    return null;\n  };\n  const all = [...document.querySelectorAll('div, li, article')];\n  const rows = [];\n  for (const el of all) {\n    const text = (el.innerText || '').replace(/\\s+/g, ' ').trim();\n    if (text.length < 10 || text.length > 200) continue;\n    if (!/播放|观看|点赞|评论|收藏/.test(text)) continue;\n    let childSame = false;\n    for (const child of el.children) {\n      const ct = (child.innerText || '').replace(/\\s+/g, ' ').trim();\n      if (ct.length >= 10 && /播放|观看|点赞|评论|收藏/.test(ct)) { childSame = true; break; }\n    }\n    if (childSame) continue;\n    const dateMatch = text.match(/\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}/);\n    const title = text.replace(/\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}.*$/, '').replace(/\\s+/g, ' ').trim().slice(0, 80);\n    rows.push([\n      title,\n      dateMatch ? dateMatch[0].replace(/[/.]/g, '-') : '',\n      field(text, ['播放量', '播放', '观看']) ?? '',\n      field(text, ['点赞量', '点赞']) ?? '',\n      field(text, ['评论量', '评论']) ?? '',\n      field(text, ['收藏量', '收藏']) ?? '',\n    ].join('\\t'));\n    if (rows.length >= 200) break;\n  }\n  if (!rows.length) return { ok: false, reason: 'NO_ROWS', url: location.href, head: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 100) };\n  const tsv = ['标题\\t发布时间\\t播放\\t点赞\\t评论\\t收藏'].concat(rows).join('\\n');\n  return { ok: true, url: location.href, table: tsv, rows: rows.length };\n})()";
+
+async function readFromPage(cdp, url, platform) {
   await cdp.send('Page.navigate', { url })
   const deadline = Date.now() + 40000
   let last = { ok: false, reason: 'TIMEOUT' }
+  const expression = platform && platform.mode === 'rows' ? EXTRACT_ROWS : EXTRACT_TABLE
   while (Date.now() < deadline) {
     await sleep(1500)
-    const result = await cdp.send('Runtime.evaluate', { expression: EXTRACT_TABLE, returnByValue: true, awaitPromise: true })
+    const result = await cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
     last = result.result?.value || last
     if (last.ok) return last
   }
@@ -209,7 +219,7 @@ async function collect(config, platformKey) {
     await cdp.ready
     await cdp.send('Page.enable')
     await cdp.send('Runtime.enable')
-    const extracted = await readFromPage(cdp, platform.url)
+    const extracted = await readFromPage(cdp, platform.url, platform)
     if (process.env.VQ_DEBUG) {
       console.log('[collector] 表格：' + JSON.stringify({ ok: extracted.ok, reason: extracted.reason, rows: extracted.rows, tableLen: String(extracted.table || '').length }))
     }
