@@ -281,8 +281,51 @@ export async function createPost({ userId, accountId, title = '', url = '', publ
  * 采集端一次上报：账号级粉丝 + 若干作品的当日数字。
  * day 缺省为今天；同一天重复上报是覆盖（采集端可以一天推多次，最后一次为准）。
  */
-export async function ingest({ account, day = todayKey(), followers = null, posts = [], now = Date.now(), reusePostId = '' }) {
+export async function ingest({ account, day = todayKey(), followers = null, posts = [], table = '', now = Date.now(), reusePostId = '' }) {
   if (!account) throw fail(401, 'INSIGHT_KEY', '采集密钥无效')
+  // r375：采集端可以直接把「页面上那张表」的原文发过来（TSV），服务端用 parseInsightTable 解析，
+  // 列名规则只维护这一处。导入类的行没有作品链接，用「标题+日期」当去重键。
+  if (table && String(table).trim()) {
+    const parsed = parseInsightTable(table)
+    if (!parsed.posts.length) throw fail(400, 'INSIGHT_TABLE', '表格里没读出作品：至少要有一列标题和一列播放/观看')
+    const store = await load()
+    const touched = []
+    for (const item of parsed.posts) {
+      const key = String(item.title) + '|' + String(item.publishedAt || '')
+      let post = store.posts.find((candidate) => candidate.userId === account.userId && candidate.accountId === account.id && candidate.importKey === key)
+      if (!post) {
+        post = {
+          id: 'post_' + randomUUID().slice(0, 8),
+          userId: account.userId,
+          accountId: account.id,
+          platform: account.platform,
+          platformLabel: account.platformLabel,
+          title: item.title,
+          url: '',
+          cover: '',
+          publishedAt: item.publishedAt || '',
+          importKey: key,
+          imported: true,
+          createdAt: now,
+        }
+        store.posts = [post, ...store.posts]
+      }
+      touched.push(post.id)
+      const db = ensureInsightSchema()
+      db.prepare(
+        'INSERT INTO insight_snapshots (user_id, account_id, post_id, day, plays, likes, comments, shares, collects, followers)' +
+          ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)' +
+          ' ON CONFLICT(user_id, account_id, post_id, day) DO UPDATE SET' +
+          ' plays = excluded.plays, likes = excluded.likes, comments = excluded.comments,' +
+          ' shares = excluded.shares, collects = excluded.collects, followers = excluded.followers',
+      ).run(account.userId, account.id, post.id, String(day), item.plays, item.likes, item.comments, item.shares, item.collects, null)
+    }
+    account.lastIngestAt = now
+    account.status = 'authorized'
+    account.lastCollect = { at: now, ok: true, posts: touched.length, message: '采集端表格' }
+    await persist(store)
+    return { ok: true, day: String(day), posts: touched.length, source: 'table' }
+  }
   const store = await load()
   const userId = account.userId
   const rows = []

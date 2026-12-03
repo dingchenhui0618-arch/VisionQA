@@ -52,3 +52,8 @@ release-desktop/
 # ????????,????(v0.9.83 ????? 0.9.79 ?????)
 /*.tgz
 dist-installer/
+
+# 本机采集代理：配置与浏览器资料目录不入库
+scripts/visionqa-collector/config.json
+scripts/visionqa-collector/state.json
+scripts/visionqa-collector/chrome-profile/

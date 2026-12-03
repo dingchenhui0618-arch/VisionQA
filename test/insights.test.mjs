@@ -327,6 +327,27 @@ test('另一个进程写进来的账号，本进程 1 秒内就能看到（缓�
   assert.equal(accounts.some((item) => item.id === 'acc_external01'), true, '外部写入必须可见')
 })
 
+test('采集端可以直接发整张表（TSV）：服务端解析并入库，重复上报不翻倍', async () => {
+  const created = (await call({ method: 'POST', pathname: '/api/insights/accounts', body: { platform: 'xiaohongshu', nickname: '采集端表格' } })).json()
+  const key = created.collectKey
+  const store = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'insights.json'), 'utf8'))
+  const account = store.accounts.find((item) => item.id === created.account.id)
+  const table = [
+    '笔记基础信息\t曝光\t观看\t点赞\t评论\t收藏\t分享',
+    '第一条笔记 发布于2026-12-01 10:00\t5200\t1300\t60\t12\t30\t8',
+  ].join('\n')
+  const insightsMod = await import('../server/insights.mjs')
+  const first = await insightsMod.ingest({ account, table, day: '2026-12-02' })
+  assert.equal(first.source, 'table')
+  assert.equal(first.posts, 1)
+  const second = await insightsMod.ingest({ account, table, day: '2026-12-03' })
+  assert.equal(second.posts, 1)
+  const overview = (await call({ pathname: '/api/insights/overview' })).json()
+  const view = overview.accounts.find((item) => item.id === created.account.id)
+  assert.equal(view.posts, 1, '同一条笔记两次上报不能算成两条')
+  assert.equal(view.plays, 1300, '播放取「观看」，不是曝光')
+})
+
 test('平台注册表：只有抖音与 B站能选，其余平台明确不支持', async () => {
   const insightsMod = await import('../server/insights.mjs')
   assert.equal(insightsMod.supportsCookieCollect('douyin'), true)
