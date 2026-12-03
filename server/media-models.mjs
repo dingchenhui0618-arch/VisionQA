@@ -128,8 +128,24 @@ export const VIDEO_CHAIN = ['seedance-2.0-fast', 'seedance-2.0']
 export const DISPLAY_LABELS = {
   'visionqa-image': 'VisionQA通用图片模型',
   'visionqa-video': 'VisionQA通用视频模型',
+  // r388（用户选 B）：把三个 GPT-Image 展开成可选模型，让平台和画布看到同一档名字
+  'gpt-image-2.6': 'GPT-Image 2.6（新 · 最便宜）',
+  'gpt-image-2.5': 'GPT-Image 2.5',
+  'gpt-image-2': 'GPT-Image 2（已验证）',
 }
 export const DISPLAY_IDS = { image: 'visionqa-image', video: 'visionqa-video' }
+
+// 每个显示模型底下的通道链：自动档按便宜优先兜底；固定档只走它自己，失败就明说失败，
+// 不偷偷换模型（换了就是用户看到的「风格漂移」）。
+export const DISPLAY_CHAINS = {
+  'visionqa-image': ['gpt-image-2.6', 'gpt-image-2.5', 'gpt-image-2'],
+  'gpt-image-2.6': ['gpt-image-2.6'],
+  'gpt-image-2.5': ['gpt-image-2.5'],
+  'gpt-image-2': ['gpt-image-2'],
+  'visionqa-video': ['seedance-2.0-fast', 'seedance-2.0'],
+}
+/** 界面上图片一共几个可选项（顺序就是下拉里的顺序） */
+export const IMAGE_DISPLAYS = ['visionqa-image', 'gpt-image-2.6', 'gpt-image-2.5', 'gpt-image-2']
 
 const CHANNEL_LABELS = {
   'gpt-image-2.6': 'GeteAPI · gpt-image-2.6',
@@ -168,6 +184,10 @@ export const MEDIA_MODEL_SPECS = [
   makeSpec({ id: 'gpt-image-2.6', kind: 'image', display: 'visionqa-image', verified: false, referenceVerified: false }),
   makeSpec({ id: 'gpt-image-2.5', kind: 'image', display: 'visionqa-image', verified: false, referenceVerified: false }),
   makeSpec({ id: 'gpt-image-2', kind: 'image', display: 'visionqa-image', verified: true, referenceVerified: false }),
+  // r388：三个固定档（用户选 B）。固定档的 display 就是它自己，chain 也只有它自己。
+  makeSpec({ id: 'gpt-image-2.6', kind: 'image', display: 'gpt-image-2.6', verified: false, referenceVerified: false }),
+  makeSpec({ id: 'gpt-image-2.5', kind: 'image', display: 'gpt-image-2.5', verified: false, referenceVerified: false }),
+  makeSpec({ id: 'gpt-image-2', kind: 'image', display: 'gpt-image-2', verified: true, referenceVerified: false }),
   // 视频：fast 最便宜，seedance-2.0 作备用（2026-11-18 真调过 4s/8s、480p/720p）
   makeSpec({ id: 'seedance-2.0-fast', kind: 'video', display: 'visionqa-video', verified: false, referenceVerified: false }),
   makeSpec({ id: 'seedance-2.0', kind: 'video', display: 'visionqa-video', verified: true, referenceVerified: false }),
@@ -177,9 +197,10 @@ export const MEDIA_MODEL_SPECS = [
  * 一个显示模型底下按价钱从便宜到贵排好的通道。
  * 传上游 id（老记录里的 gpt-image-2）也能找回同一个显示模型，不迁数据。
  */
-export function chainFor(kind) {
+export function chainFor(kind, display = '') {
   const specs = MEDIA_MODEL_SPECS.filter((item) => item.kind === kind)
-  const order = kind === 'image' ? IMAGE_CHAIN : VIDEO_CHAIN
+  const key = String(display || '').trim().toLowerCase() || DISPLAY_IDS[kind === 'image' ? 'image' : 'video']
+  const order = DISPLAY_CHAINS[key] || (kind === 'image' ? IMAGE_CHAIN : VIDEO_CHAIN)
   const byId = new Map(specs.map((item) => [item.id.toLowerCase(), item]))
   return order.map((id) => byId.get(id.toLowerCase())).filter(Boolean)
 }
@@ -197,9 +218,10 @@ export function findModel(kind, modelId) {
   const id = String(modelId || '').trim().toLowerCase()
   if (!id) return null
   const specs = MEDIA_MODEL_SPECS.filter((item) => item.kind === kind)
+  // r388：先按显示模型认（auto 档认回 visionqa-image，不会因为链首是 2.6 就变成 gpt-image-2.6），
+  // 再按上游 id 认（老记录里的 gpt-image-2 也能找回来）。
   const matched = specs.find((item) => item.display === id) || specs.find((item) => item.id.toLowerCase() === id)
-  if (matched) return chainFor(kind)[0] || matched
-  return null
+  return matched || null
 }
 
 /** 给界面的形状：不带函数，也不带任何上游地址与 Key 信息。 */
@@ -240,7 +262,11 @@ export function publicModel(spec) {
 
 /** 界面要画的下拉内容：按能力分组，图片一组、视频一组，各只有一个显示模型。 */
 export function listMediaModels() {
-  const image = chainFor('image').slice(0, 1).map(publicModel)
+  // r388：图片把「自动 + 三个固定档」一起下发，界面按这个顺序做下拉
+  const image = IMAGE_DISPLAYS
+    .map((display) => MEDIA_MODEL_SPECS.find((item) => item.kind === 'image' && item.display === display))
+    .filter(Boolean)
+    .map(publicModel)
   const video = chainFor('video').slice(0, 1).map(publicModel)
   return {
     image,
@@ -326,7 +352,8 @@ export function resolveSelection(input = {}) {
       model: spec.display,
       modelLabel: spec.label,
       upstream: spec.id,
-      chain: chainFor(kind).map((item) => item.id),
+      // 选的是固定档就只走它自己（chain 一条）；自动档才按便宜优先兜底
+      chain: chainFor(kind, spec.display).map((item) => item.id),
       mode: mode.id,
       modeSpec: mode,
       ratio,

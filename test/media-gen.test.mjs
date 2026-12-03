@@ -573,8 +573,8 @@ test('模型清单：图片一组、视频一组，未真调的照实标出来�
   const result = await call({ method: 'GET', target: '/api/media/models', cookie: cookieOf(user) })
   assert.equal(result.status, 200)
   const models = result.payload
-  // r298：界面只露一个显示模型，底下几条通道自动兜底，价钱按上游成本算
-  assert.deepEqual(models.image.map((item) => item.id), ['visionqa-image'])
+  // r388（用户选 B）：图片展开成「自动 + 三个固定档」，固定档只走它自己，价钱各算各的
+  assert.deepEqual(models.image.map((item) => item.id), ['visionqa-image', 'gpt-image-2.6', 'gpt-image-2.5', 'gpt-image-2'])
   assert.deepEqual(models.video.map((item) => item.id), ['visionqa-video'])
   assert.equal(models.defaults.image, 'visionqa-image')
   assert.equal(models.defaults.video, 'visionqa-video')
@@ -631,13 +631,15 @@ test('参考图：上传素材 → 参考图出图真的走 /images/edits，素�
   assert.equal(gen.payload.task.mode, 'reference')
   assert.equal(gen.payload.task.assets.length, 1)
   assert.equal(gen.payload.task.assets[0].kind, 'image')
-  assert.equal(credits.balanceOf(user.id), before - 3, '参考图出图也是 3 积分：走的是最便宜的 2.6')
+  // r388：指名 gpt-image-2 就按它自己的单价扣（不再是「偷偷换最便宜的 2.6」）
+  assert.equal(credits.balanceOf(user.id), before - gen.payload.task.credits.cost, '按所选模型的单价扣费')
 
   const settled = await waitTask(gen.payload.task.id, cookie)
   assert.equal(settled.payload.task.status, 'succeeded', settled.payload.task.error)
   assert.equal(settled.payload.task.credits.refunded, false)
   // 上游收到的必须是 multipart 的 edits：模型、提示词、尺寸、文件一个都不能少
-  assert.match(lastEditBody, /name="model"\r\n\r\ngpt-image-2\.6/)
+  // r388：指名 gpt-image-2 就真的发 gpt-image-2（以前会被偷偷换成最便宜的 2.6）
+  assert.match(lastEditBody, /name="model"\r\n\r\ngpt-image-2\r\n/)
   assert.match(lastEditBody, /name="size"\r\n\r\n1024x1536/)
   assert.match(lastEditBody, /name="prompt"\r\n\r\n照着参考图重画一张/)
   assert.match(lastEditBody, /name="image"; filename="reference\.png"/)
