@@ -51,7 +51,8 @@
 | 5 | 数据看板与作品/成本不连通 | `server/insights.mjs` 中 `projectId` 出现 0 次；`credits` 记账无 projectId | 加字段 + 绑定入口 → TASKS P0-1/2 |
 | 6 | ~~合规判定不落库~~ | 已落库到 `compliance-records.json`（arch/P0-3）；「挂到作品」留作下一步 | 已修一半，见 TASKS P0-3 |
 | 7 | 超大文件 | ProjectPage 4535 行/198KB、AgentsPage 3064、server/routes/projects.mjs 2429 | 逐个按「页面壳 + 域逻辑 + 子视图」拆 → TASKS T-2 |
-| 8 | 遗留扩展与旧插件 | `extension/`、`legacy/visionqa-plugin/` 已不再推荐 | 保留（有历史契约），标注 deprecated → TASKS T-3 |
+| 8 | 展示格式化三套副本 | `formatBytes` 在 AssetsPage / AgentsPage / SystemSection 各一份；`formatCount`/`formatDuration` 长在 `src/api/radar.ts`（API 层不该有展示逻辑）；`api/agents.ts` 还有个同名不同义的 `formatClock`(ISO) | **已修**：只留 `src/lib/format.ts`，`test/format-ssot.test.mjs` 锁住 |
+| 9 | 遗留扩展与旧插件 | `extension/`、`legacy/visionqa-plugin/` 已不再推荐 | 保留（有历史契约），标注 deprecated → TASKS T-3 |
 
 ## 5. 工具链与门禁
 

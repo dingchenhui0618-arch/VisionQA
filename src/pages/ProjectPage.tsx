@@ -47,7 +47,7 @@ import { generateMediaImage, getMediaTask, listMediaModels } from '../api/media-
 import { safeFetch } from '../api/client'
 import { getCredits } from '../api/credits'
 import { describeTiming, type ScriptBeat } from '../domain/radar'
-import { formatCount } from '../api/radar'
+import { formatCount } from '../lib/format'
 import {
   checkPackageFile,
   deliveredCurrent,

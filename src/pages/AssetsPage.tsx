@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import PageHead from '../components/PageHead'
+import { formatBytes } from '../lib/format'
 import MediaLightbox from '../components/MediaLightbox'
 import { useModalFocus } from '../components/useModalFocus'
 import { AssetBuilder } from '../components/OnboardingGate'
@@ -59,11 +60,7 @@ function CoverImage({ src, alt }: { src: string; alt: string }) {
   return <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />
 }
 
-function formatBytes(bytes: number): string {
-  if (!bytes) return '—'
-  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
-  return Math.max(1, Math.round(bytes / 1024)) + ' KB'
-}
+// arch/SSOT：字节格式化统一走 src/lib/format.ts
 
 function upsert(items: Asset[], asset: Asset): Asset[] {
   return [asset, ...items.filter((item) => item.id !== asset.id)]

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { formatBytes } from '../../lib/format'
 import { request } from '../../api/client'
 import { useUiMode } from '../../api/app'
 import { formatDateTime, formatDuration, useApi, type BdcPort, type BdcStatus, type VersionInfo } from './data'
@@ -359,18 +360,7 @@ const ALERT_KIND_LABEL: Record<string, string> = {
 }
 
 // 后台只需要「大概多大」，用十进制单位；少于 1 KB 也写清楚，不显示 0 B 之外的奇怪精度。
-function formatBytes(value?: number | null): string {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return '—'
-  if (value < 1024) return value + ' B'
-  const units = ['KB', 'MB', 'GB', 'TB']
-  let size = value / 1024
-  let index = 0
-  while (size >= 1024 && index < units.length - 1) {
-    size /= 1024
-    index += 1
-  }
-  return size.toFixed(size >= 10 ? 0 : 1) + ' ' + units[index]
-}
+// arch/SSOT：字节格式化统一走 src/lib/format.ts
 
 function PortRow({ name, port, internal }: { name: string; port: BdcPort; internal: boolean }) {
   // 生产环境只给结论：回调地址、内网端口属于排障信息，留在内部环境

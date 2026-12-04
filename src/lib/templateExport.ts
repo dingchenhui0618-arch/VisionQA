@@ -1,11 +1,11 @@
 import type { ReplicaTemplate } from '../domain/radar'
 import { describeTiming, paceLabel } from '../domain/radar'
-import { formatCount, formatDuration } from '../api/radar'
+import { formatCount, formatMediaClock } from './format'
 
 // 导出是「把拆解结果拿出工作台」的唯一出口：编导要能贴进飞书、发给剪辑、打印成纸质稿。
 // 这里只做纯函数（Markdown 文本 + 文件名），DOM 下载与打印放在页面里，便于单测。
 
-const clock = (value?: number | null) => formatDuration(value ?? 0)
+const clock = (value?: number | null) => formatMediaClock(value ?? 0)
 
 const cell = (value: unknown) =>
   String(value ?? '')

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Download, Link2Off, Loader2, MessageCircle, Play, Printer, Share2, Star, Heart } from 'lucide-react'
-import { formatCount, formatDuration, getSharedTemplate } from '../api/radar'
+import { getSharedTemplate } from '../api/radar'
+import { formatCount, formatMediaClock } from '../lib/format'
 import { describeTiming, paceLabel, type ReplicaTemplate, type SharedTemplate } from '../domain/radar'
 import { downloadTemplateMarkdown } from '../lib/templateExport'
 import { ReportModal } from '../components/ReportModal'
@@ -130,7 +131,7 @@ export default function SharePage({ token }: { token: string }) {
             <span>{isFlow ? '工作流' : parsed ? template.contentType : '待解析'}</span>
             <span>{template.platformLabel}</span>
             {template.author ? <span>{template.author}</span> : null}
-            {isFlow ? <span>{(template.flowNodes || []).length} 个节点</span> : <span>{formatDuration(template.durationSec)}</span>}
+            {isFlow ? <span>{(template.flowNodes || []).length} 个节点</span> : <span>{formatMediaClock(template.durationSec)}</span>}
             {template.sharedAt ? <span>分享于 {dayLabel(template.sharedAt)}</span> : null}
           </div>
           {template.tags.length ? (

@@ -90,20 +90,7 @@ export const revokeTemplateShare = (id: string) =>
 export const getSharedTemplate = (token: string) =>
   request<{ template: SharedTemplate; sharedAt: string }>('/api/share/' + encodeURIComponent(token))
 
-export function formatCount(value: number) {
-  if (!Number.isFinite(value) || value <= 0) return '0'
-  if (value >= 100000000) return (value / 100000000).toFixed(1).replace(/\.0$/, '') + '亿'
-  if (value >= 10000) return (value / 10000).toFixed(1).replace(/\.0$/, '') + '万'
-  return String(value)
-}
-
-export function formatDuration(seconds: number | null | undefined) {
-  if (!seconds || seconds <= 0) return '--'
-  const total = Math.round(seconds)
-  const minutes = Math.floor(total / 60)
-  const rest = total % 60
-  return minutes ? minutes + ':' + String(rest).padStart(2, '0') : '0:' + String(rest).padStart(2, '0')
-}
+// arch/SSOT：展示用的格式化搬到 src/lib/format.ts（formatCount / formatClock）。
 
 // 封面地址（r339）：只有**需要代理**的才走 /api/cover。
 // 平台封面要代理是历史原因（直连 403 / mixed content），但站内地址（/media/、/api/）本来就是同源的，

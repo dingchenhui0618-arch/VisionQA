@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowRight, Check, ExternalLink, Film, Loader2, Sparkles, X } from 'lucide-react'
-import { getJob, getTemplate, formatDuration, startReplicate } from '../api/radar'
+import { getJob, getTemplate, startReplicate } from '../api/radar'
+import { formatMediaClock } from '../lib/format'
 import { getCredits, type CreditsResponse } from '../api/credits'
 import { useUiMode } from '../api/app'
 import { checkVideoLink, manualMediaItem } from '../domain/video-link'
@@ -227,7 +228,7 @@ export function ReplicateModal({ item, hasKey, visionReady, onClose, onDone, onO
               <span className="replicate-done-icon"><Check size={16} /></span>
               <div>
                 <strong>{template?.title || (parseMode ? '解析完成' : '已存入模板库')}</strong>
-                <span>{template ? template.contentType + ' · ' + template.structure.length + ' 个段落 · ' + template.storyboard.length + ' 个分镜 · ' + formatDuration(template.durationSec) : '正在刷新模板库'}</span>
+                <span>{template ? template.contentType + ' · ' + template.structure.length + ' 个段落 · ' + template.storyboard.length + ' 个分镜 · ' + formatMediaClock(template.durationSec) : '正在刷新模板库'}</span>
                 {spent ? <span className="replicate-credit">本次消耗 {spent.cost} 积分 · 余额 {spent.balance ?? '—'}</span> : null}
               </div>
             </div>

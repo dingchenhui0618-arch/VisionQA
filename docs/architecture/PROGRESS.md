@@ -45,3 +45,13 @@
 - 测试：`test/compliance-store.test.mjs` **7 条**（落库字段裁剪、参数校验、跨账号隔离、按作品过滤、选择改写、接口层往返、未登录 401）。
 - 全量 **2402 / 2402** 绿；`tsc -b` 0；`oxlint` 0 error；构建通过。
 - 说明：UI 视觉验证放在合并并部署之后（本轮在隔离 worktree，未起生产实例）。
+
+## R5 · 展示格式化收敛到 `src/lib/format.ts`（SSOT + 分层修正）
+
+- 删掉三份 `formatBytes`（AssetsPage / AgentsPage / admin SystemSection）、迁走 `formatCount` / `formatDuration`（原在 `src/api/radar.ts`，API 层不该有展示逻辑）；
+- 新 `src/lib/format.ts` 按**语义**分家，不为统一而合并：
+  `formatCount`（万/亿）· `formatMediaClock`（mm:ss）· `formatClipSeconds`（1.5s）· `formatBytes`（B/KB/MB/GB/TB，空值说法与不换行空格由调用方给选项）· `formatIsoClock`（ISO→HH:mm，原 api/agents 里那个同名不同义的）。
+- 迁移调用方 8 个文件（ProjectPage / RadarPage / SharePage / TemplateLibraryPage / ReplicateModal / templateExport / AgentsPage / admin SystemSection）；
+- 新增守卫 `test/format-ssot.test.mjs` 3 条：只许定义一次、API 层不许导出展示格式化、反证（含「注释里的定义不算」）。
+- 顺带发现并修掉：`api/agents.ts` 的 `formatClock(iso)` 与新的 `formatClock(seconds)` **同名不同义**——这类撞名正是「多套实现」的来源，改成 `formatIsoClock` 并在页面上换掉调用。
+- 全量 **2405 / 2405** 绿；`tsc -b` 0；构建通过。

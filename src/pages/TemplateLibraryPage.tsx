@@ -7,8 +7,6 @@ import {
   coverSrc,
   createTemplateShare,
   deleteTemplate,
-  formatCount,
-  formatDuration,
   getHealth,
   getTemplate,
   listTemplateTrash,
@@ -17,6 +15,7 @@ import {
   restoreTemplate,
   revokeTemplateShare,
 } from '../api/radar'
+import { formatCount, formatMediaClock } from '../lib/format'
 import { downloadTemplateMarkdown } from '../lib/templateExport'
 import { describeTiming, paceLabel, templateReviewText } from '../domain/radar'
 import { readTemplatesView, writeTemplatesView, type TemplatesView } from '../domain/list-view'
@@ -567,7 +566,7 @@ export function TemplateLibraryPage({
                   fallback={(failed) => <span className="template-cover-empty">{failed ? '封面没抓到' : item.platformLabel || '没有封面'}</span>}
                 />
                 <span className={'template-type' + (isParsed(item) ? '' : ' is-pending')}>{isParsed(item) ? item.contentType : '待解析'}</span>
-                <span className="radar-duration"><Film size={11} />{item.kind === 'flow' ? (item.flowNodes?.length ?? 0) + ' 节点' : formatDuration(item.durationSec)}</span>
+                <span className="radar-duration"><Film size={11} />{item.kind === 'flow' ? (item.flowNodes?.length ?? 0) + ' 节点' : formatMediaClock(item.durationSec)}</span>
               </div>
               <div className="template-copy">
                 <strong className="template-title">
@@ -684,7 +683,7 @@ export function TemplateLibraryPage({
                                 : workflow ? ' · 还没开工作流' : '') +
                               (templateReviewText(detail.review) ? ' · ' + templateReviewText(detail.review) : '') +
                               ' · ' + detail.structure.length + ' 段 · ' + detail.storyboard.length + ' 镜'
-                            : (detail.author || '未知作者') + ' · ' + formatDuration(detail.durationSec)}
+                            : (detail.author || '未知作者') + ' · ' + formatMediaClock(detail.durationSec)}
                       {' · 模板 ' + detail.id}
                       {detail.kind === 'adapted' && detail.adaptedFrom
                         ? ' · 改编自' + (detail.adaptedFromTitle ? '《' + detail.adaptedFromTitle + '》' : '另一条模板')
