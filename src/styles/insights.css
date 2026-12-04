@@ -611,3 +611,20 @@
   height: 2px;
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
 }
+
+/* r436：账号卡信息层级——平台名（小字灰）在上、账号名（墨色中号）在下，两行各留 4px；
+   原来状态徽标、平台名、账号名挤在同一竖直节奏里，读起来发闷。 */
+.spotlight-card.vq-insight-account .vq-insight-account-head {
+  margin-bottom: var(--space-1);
+}
+
+.spotlight-card.vq-insight-account .vq-insight-account-name {
+  margin-top: var(--space-1);
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.spotlight-card.vq-insight-account .vq-insight-account-fans {
+  margin-top: var(--space-2);
+}
