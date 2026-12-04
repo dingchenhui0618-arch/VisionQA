@@ -2645,3 +2645,30 @@ POST /api/chat/conversations/:id/messages
 测试：`test/chat-tools.test.mjs` 7 条、`test/media-ratio-open.test.mjs` 6 条；全量 **2418 / 2418** 绿。
 
 ![快捷创作单框](docs/r398-single-box.png)
+
+## 四百一十五、聊天里支持拖拽 / 粘贴图片（r402 / v0.9.368）
+
+2026-12-04。用户要求：像微信那样把本地图片直接拖进对话框 → 进附件区预览 → 多张一起拖也能排队。
+
+**实现**：
+
+| 项 | 做法 |
+| --- | --- |
+| 拖拽 | 整个对话区（`.qc-root`）都是投放区；`dragenter/dragover/dragleave/drop` 全部走同一套 `pickFiles`（校验大小、上限、逐个上传） |
+| 拖拽提示 | 拖动时盖一层虚线框 + 一句「松开就把图片放进附件区（可一次多张，最多 5 个）」 |
+| 粘贴 | 输入框所在容器监听 `paste`，剪贴板里的图片同样进附件区 |
+| 微信/浏览器来源 | `dataTransfer.files` 为空时改用 `dataTransfer.items` + `getAsFile()`（微信这类只给 items） |
+| 多张排队 | 逐个上传、失败逐个提示；上限从「一条消息 2 张图」放宽到 **8 张**（总量仍受 5 个文件约束） |
+
+**生产实测**（真浏览器里合成一次「拖 3 张图进来」）：
+
+```
+dispatch DragEvent(dragenter, drop) with DataTransfer(3 张 PNG)
+→ 附件按钮变成「附件 3」，附件区出现 3 个 chip（带缩略图）
+```
+
+![拖拽三张图进附件区](docs/r402-drag-drop.png)
+
+**顺带修掉的测试脆弱点**：`agents-mobile` 原来用「文件末尾往前 12000 字」定位最后一个 ≤1080 媒体块，本次在文件末尾追加拖拽样式后误报；改成 `lastIndexOf('@media (max-width: 1080px)')`。图片上限的产品变更同步到 `chat-send` 测试（2 张 → 8 张）。
+
+全量 **2418 / 2418** 绿；`tsc -b` 0；构建通过；本次发版已把「先 build 再改版本号」的顺序纠正。
