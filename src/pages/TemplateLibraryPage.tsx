@@ -33,6 +33,7 @@ import { ReportModal } from '../components/ReportModal'
 import type { ReportTarget } from '../api/reports'
 import { CoverImage } from '../components/CoverImage'
 import PageHead from '../components/PageHead'
+import { useTiltGroup } from '../lib/tilt'
 import { Tag } from '../components/ui'
 import '../styles/radar.css'
 import type { ToastFn } from '../domain/toast'
@@ -121,6 +122,8 @@ export function TemplateLibraryPage({
   const workflow = useWorkflowEnabled()
   const [items, setItems] = useState<ReplicaTemplate[]>([])
   const [byType, setByType] = useState<Record<string, number>>({})
+  // 卡片倾角（React Bits Tilted Card 思路）：事件挂网格，只动指针命中的那张卡
+  const tilt = useTiltGroup({ maxDeg: 2.5, scale: 1.008 })
   const [parsed, setParsed] = useState(0)
   // 全库条数（筛选时不变）与当前来源下还没解析的条数：两个数不能混用
   const [total, setTotal] = useState(0)
@@ -554,12 +557,12 @@ export function TemplateLibraryPage({
           </div>
         )
       ) : (
-        <div className="template-grid vq-stagger">
+        <div className="template-grid vq-stagger" ref={tilt.containerRef as React.RefObject<HTMLDivElement>} onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave}>
           {items.map((item) => (
             // 整卡可点但不给 article 挂 onClick（r329）：原来那一下鼠标点得动、键盘永远到不了。
             // 现在卡片里那颗标题按钮是真正的入口，它的 ::after 铺满整张卡（motion.css 的 .vq-card-open），
             // 鼠标点卡上任何地方都进得去，Tab 也只有这一格。
-            <article className="template-card vq-lift" key={item.id}>
+            <article className="template-card vq-lift tilt-card" key={item.id}>
               <div className="template-cover">
                 <CoverImage
                   src={coverFor(item)}

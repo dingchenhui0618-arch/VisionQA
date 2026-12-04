@@ -101,3 +101,14 @@
   }
   .vq-lift.vq-lift:hover { transform: none; }
 }
+
+/* r414：轻微三维倾角（跟随指针 2–4 度）。过渡放在 transform 上，卡片本身样式不变。 */
+.tilt-card {
+  transform-style: preserve-3d;
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+  will-change: transform;
+}
+
+.tilt-card:hover {
+  box-shadow: 0 18px 40px -28px rgba(17, 17, 17, 0.4);
+}

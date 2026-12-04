@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Clapperboard, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import PageHead from '../components/PageHead'
+import { useTiltGroup } from '../lib/tilt'
 import ProjectStatusPill from '../components/ProjectStatus'
 import { TrashModal, type TrashSource } from '../components/TrashModal'
 import { deletedLabel, leftDays } from '../domain/trash'
@@ -87,6 +88,8 @@ export default function ProjectsPage({
   // 回收站（v0.9.253）：删掉的作品在这里留 30 天，恢复会把评审、已看过、拍板一起带回来
   const [trashOpen, setTrashOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
+  // 卡片倾角：事件挂在网格上，只影响指针命中的那一张
+  const tilt = useTiltGroup({ maxDeg: 3, scale: 1.01 })
 
   const load = useCallback(async (filter: { q: string; state: ProjectBucket }) => {
     setLoading(true)
@@ -392,9 +395,9 @@ export default function ProjectsPage({
       ) : null}
 
       {items.length ? (
-        <div className="vq-projects-grid vq-stagger">
+        <div className="vq-projects-grid vq-stagger" ref={tilt.containerRef as React.RefObject<HTMLDivElement>} onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave}>
           {items.map((item) => (
-            <button type="button" className="vq-project-card vq-lift" key={item.id} onClick={() => onOpenProject(item.id)}>
+            <button type="button" className="vq-project-card vq-lift tilt-card" key={item.id} onClick={() => onOpenProject(item.id)}>
               <span className="vq-project-card-head">
                 <span className="vq-project-card-tags">
                   <ProjectStatusPill project={item} reviews={reviewsForVersion(item.versionCounts || {}, item.version)} decision={item.decision ?? null} />
