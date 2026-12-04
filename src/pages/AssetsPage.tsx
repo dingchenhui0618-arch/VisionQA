@@ -3,13 +3,16 @@ import {
   Expand,
   Images,
   Loader2,
+  Package,
   Pencil,
   Plus,
   RefreshCw,
   Trash2,
+  UserRound,
   X,
 } from 'lucide-react'
 import PageHead from '../components/PageHead'
+import { SpotlightCard } from '../components/SpotlightCard'
 import { formatBytes } from '../lib/format'
 import MediaLightbox from '../components/MediaLightbox'
 import { useModalFocus } from '../components/useModalFocus'
@@ -279,25 +282,24 @@ export default function AssetsPage({ onToast }: { onToast: ToastFn }) {
           正在读取资产…
         </p>
       ) : filtered.length === 0 ? (
-        <div className="vq-empty vq-assets-empty">
-          <strong>
-            {filter === 'avatar' ? '还没有数字人资产' : filter === 'product' ? '还没有产品资产' : '还没有自己的资产'}
-          </strong>
-          <span>
-            {filter === 'avatar'
-              ? '上传一张清楚的正脸照，生成正面、半身、侧脸与场景定妆四张参考图。这一版只是定妆参考，不做唇形驱动。'
-              : '先建一件你自己的商品：上传 1–3 张商品图，生成白底主图、场景图、细节特写与成套平铺四张。之后在模板、工作流与对话预设里直接调用。'}
-          </span>
-          <div className="vq-assets-empty-actions">
-            <button type="button" className="vq-button vq-button--primary" onClick={() => setBuilderKind('product')}>
-              <Plus size={15} />
-              新建产品资产
+        // r438：空状态从「一段话 + 两枚按钮」变成两张可选卡——空页面也有明确的下一步
+        <div className="vq-assets-choice">
+          <SpotlightCard className="vq-asset-choice" intensity={0.16}>
+            <button type="button" className="vq-asset-choice-link" onClick={() => setBuilderKind('product')}>
+              <span className="vq-asset-choice-icon"><Package size={18} aria-hidden="true" /></span>
+              <strong>产品资产</strong>
+              <span className="vq-asset-choice-desc">上传 1–3 张商品图，生成白底主图、场景图、细节特写与成套平铺四张；之后在模板、工作流与对话预设里直接调用。</span>
+              <span className="vq-asset-choice-go">新建产品资产 <Plus size={13} aria-hidden="true" /></span>
             </button>
-            <button type="button" className="vq-button vq-button--ghost" onClick={() => setBuilderKind('avatar')}>
-              <Plus size={15} />
-              新建数字人
+          </SpotlightCard>
+          <SpotlightCard className="vq-asset-choice" intensity={0.16}>
+            <button type="button" className="vq-asset-choice-link" onClick={() => setBuilderKind('avatar')}>
+              <span className="vq-asset-choice-icon"><UserRound size={18} aria-hidden="true" /></span>
+              <strong>数字人资产</strong>
+              <span className="vq-asset-choice-desc">上传一张清楚的正脸照，生成正面、半身、侧脸与场景定妆四张参考图。这一版只是定妆参考，不做唇形驱动。</span>
+              <span className="vq-asset-choice-go">新建数字人 <Plus size={13} aria-hidden="true" /></span>
             </button>
-          </div>
+          </SpotlightCard>
         </div>
       ) : (
         <div className="vq-asset-grid">

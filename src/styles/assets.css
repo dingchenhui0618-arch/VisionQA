@@ -1270,3 +1270,64 @@
     transition: none;
   }
 }
+
+/* r438：资产空状态的两张可选卡。两列；≤900 单列；内文四层（图标/标题/说明/入口）。 */
+.vq-assets-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  max-width: 760px;
+}
+
+.spotlight-card.vq-asset-choice {
+  padding: 0;
+}
+
+.vq-asset-choice-link {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-4);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.vq-asset-choice-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.10);
+  color: var(--accent);
+}
+
+.vq-asset-choice-link strong {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+
+.vq-asset-choice-desc {
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  color: var(--faint);
+}
+
+.vq-asset-choice-go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  color: var(--accent);
+  font-size: var(--text-2xs);
+}
+
+@media (max-width: 900px) {
+  .vq-assets-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
