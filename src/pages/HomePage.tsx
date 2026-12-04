@@ -93,15 +93,15 @@ export function HomePage({ userName, onNavigate, onToast }: { userName: string; 
           <div className="vq-home-fact"><span>接通平台</span><strong>{totals.accounts || '—'}</strong></div>
         </div>
         <div className="vq-home-kpis">
-          <SpotlightCard className="vq-home-kpi" intensity={0.16}>
+          <SpotlightCard className="vq-home-kpi" theme="dark" intensity={0.2}>
             <span>总播放</span>
             <strong>{totals.plays === null ? '—' : <CountUp end={totals.plays} />}</strong>
           </SpotlightCard>
-          <SpotlightCard className="vq-home-kpi" intensity={0.16}>
+          <SpotlightCard className="vq-home-kpi" theme="dark" intensity={0.2}>
             <span>总互动</span>
             <strong>{totals.interactions === null ? '—' : <CountUp end={totals.interactions} />}</strong>
           </SpotlightCard>
-          <SpotlightCard className="vq-home-kpi" intensity={0.16}>
+          <SpotlightCard className="vq-home-kpi" theme="dark" intensity={0.2}>
             <span>粉丝合计</span>
             <strong>{totals.followers === null ? '—' : <CountUp end={totals.followers} />}</strong>
           </SpotlightCard>
