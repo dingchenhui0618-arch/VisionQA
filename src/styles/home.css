@@ -427,3 +427,23 @@
   cursor: pointer;
   color: inherit;
 }
+
+/* r407：SpotlightCard 的内容槽默认是 block，KPI 卡需要「标签在上、数字在下」的竖向排布 */
+.spotlight-card.vq-home-kpi .spotlight-card__body {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
+/* 数字的渐变从强调色开始，不再从墨色起（否则大字看着还是黑的） */
+.spotlight-card.vq-home-kpi strong {
+  background: linear-gradient(112deg, var(--accent) 0%, var(--accent-2) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 卡片本身的留白收一格：原来 16px 上下 + 29px 数字让卡片显得空 */
+.spotlight-card.vq-home-kpi {
+  padding: var(--space-3) var(--space-4);
+}

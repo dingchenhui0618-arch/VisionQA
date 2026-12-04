@@ -1,7 +1,7 @@
 {
   "name": "visionqa",
   "private": true,
-  "version": "0.9.369",
+  "version": "0.9.370",
   "description": "VisionQA 桌面端：网页外壳 + 本地工作区（agent loop 在本机运行）",
   "productName": "VisionQA",
   "author": "Wavision",
