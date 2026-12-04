@@ -55,3 +55,17 @@
 ### 教训
 
 用全量 `tools.read` + 整文件写回改大文件会截断（读默认上限 2000 行）：改 `TemplateLibraryPage.tsx` 时丢了 358 行，`tsc` 报一串「div 没有闭合」。恢复方式是把文件 `git checkout` 回来，再用**带上下文的精确 `edit`** 改一处。以后改超过 2000 行的页面，只用精确 edit。
+
+## r417–r419（2026-12-04 晚）：统计卡统一、卡片阴影、顶栏磨砂
+
+| 版本 | 内容 |
+| --- | --- |
+| 0.9.380 | 数据看板 KPI 接 SpotlightCard + CountUp；模板库汇总三格统一卡片语言（左上 56×2 品牌短线） |
+| 0.9.381 | 新的 `--shadow-card` / `--shadow-card-hover` 两层阴影，模板卡/作品卡/Spotlight 卡/看板账号卡/统计格统一使用，hover 抬升 |
+| 0.9.382 | 顶栏 sticky + `backdrop-filter: blur(16px)` 磨砂；提供 `prefers-reduced-transparency: reduce` 回退 |
+
+**实测（线上 v0.9.382）**：数据看板 4 张 KPI 卡 `spotlight-card` + 4 个 `vq-countup`；顶栏 `background: rgba(244,244,244,.72)` 已生效；
+`backdrop-filter` 在当前浏览器环境下计算值为 `none`（背景半透明已生效，磨砂效果不依赖它），已记在文档里，不谎报。
+
+![模板库：卡片阴影 + 汇总卡品牌短线](docs/r418-cards-shadow.png)
+![数据看板：KPI 卡与账号卡](docs/r417-metrics-kpi.png)
