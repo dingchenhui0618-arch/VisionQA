@@ -39,6 +39,7 @@ import { setWorkflowEnabled } from './domain/features'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { PageSkeleton } from './components/PageSkeleton'
 import { HomePage } from './pages/HomePage'
+import { QuickDock } from './components/QuickDock'
 import { CompliancePage } from './pages/CompliancePage'
 import ProjectsPage from './pages/ProjectsPage'
 import ProjectPage from './pages/ProjectPage'
@@ -1270,6 +1271,8 @@ function Workbench({
 
         {/* tabIndex=-1：能被「跳到主要内容」聚焦（读屏据此从正文开始念），但不占 Tab 的一站 */}
         <div className="vq-content" id="vq-main" tabIndex={-1} ref={contentRef}>
+        {/* r429：底部悬浮 Dock（fixed 定位，不参与正文排版；输入区页面自动让位） */}
+        <QuickDock activePage={activePage} onNavigate={(page) => go(page)} />
           {mobileNoteOpen ? (
             <div className="vq-mobile-note" role="note">
               <span className="vq-mobile-note-text">
