@@ -1084,7 +1084,8 @@ select:focus-visible {
   left: 0;
   width: 2px;
   border-radius: var(--radius-xs);
-  background: var(--ink);
+  /* r409：激活项的一小截品牌渐变，替掉纯黑——页面里唯一的彩色线条之一 */
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
   content: '';
 }
 
@@ -4178,4 +4179,31 @@ body:has(.drawer-backdrop) .vq-toast {
 .vq-topbar-credit-unit {
   color: var(--faint);
   font-size: var(--text-2xs);
+}
+
+/* r409：登录页左侧的品牌光晕（深底上的极淡极光，不做彩虹） */
+.vq-login-brand {
+  position: relative;
+  overflow: hidden;
+}
+
+.vq-login-brand::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(52% 44% at 12% 0%, rgba(var(--accent-rgb), 0.28), rgba(var(--accent-rgb), 0) 72%),
+    radial-gradient(46% 40% at 92% 96%, rgba(var(--accent-2-rgb), 0.22), rgba(var(--accent-2-rgb), 0) 74%);
+}
+
+.vq-login-brand > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* r409：数据看板账号卡内容槽补回内边距（换成 SpotlightCard 后 padding 归零会贴边） */
+.spotlight-card.vq-insight-account .spotlight-card__body {
+  padding: var(--space-4);
 }
