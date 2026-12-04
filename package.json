@@ -31,7 +31,8 @@
     "migrate-account": "node --experimental-sqlite scripts/migrate-account.mjs",
     "test:redfox": "node scripts/test-redfox.mjs",
     "stress": "node scripts/stress.mjs",
-    "mock:redfox": "node scripts/mock-redfox.mjs"
+    "mock:redfox": "node scripts/mock-redfox.mjs",
+    "arch:scan": "node scripts/arch/scan.mjs"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.0",

@@ -1,0 +1,19 @@
+# 治理进度（每轮追加）
+
+| 轮 | 日期 | 动作 | 结果 |
+| --- | --- | --- | --- |
+| R1 | 2026-12-04 | 建 worktree；架构扫描工具；主题色 SSOT；架构守卫；LF 归一；架构地图/任务池/ADR | 全量 2436 绿；新增 3 组守卫（theme-ssot、architecture） |
+
+## R1 细节
+
+1. **`scripts/arch/scan.mjs`**：页面可达性、同名模块、跨层依赖、循环依赖、超大文件，一次跑完；`--json` 给守卫用。
+2. **主题色 SSOT**：`shell.css` / `agents.css` 里重复的 `--muted/--faint/--ink-soft/--ink-faint` 字面值删掉，只留 `tokens.css`；`test/theme-ssot.test.mjs` 3 条（含反证）。
+3. **架构守卫**：`test/architecture.test.mjs` 4 条 —— 跨层 0、循环 0、无新增死页面（存量两条白名单，跟 T-1 一起删）。
+4. **LF 归一**：新增 `.gitattributes`；worktree 里 `core.autocrlf` 会让 4 个反证测试假红，已记进 ADR-002。
+5. **文档**：`docs/architecture/ARCH-MAP.md`（链路/分层/状态所有权/偏离清单）、`TASKS.md`（P0 三条 + T-1..T-5）、`DECISIONS.md`（ADR-001..003）。
+
+## 下一轮候选（按价值）
+
+1. **T-1 删除 OverviewPage / ReviewPage**（约 3700 行死代码 + 8 个测试分支要一起收拾，一次批量做完）。
+2. **P0-3 合规评审落库**（最小闭环：记录 + 作品页展示）。
+3. **T-2 拆 SystemSection**（2188 行里最小风险的一块）。
