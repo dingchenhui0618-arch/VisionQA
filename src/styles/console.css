@@ -2442,3 +2442,29 @@
     background-color var(--dur-1) var(--ease-out),
     border-color var(--dur-1) var(--ease-out);
 }
+
+/* r444：后台总览统计卡与工作台统一（左上 2px 品牌短线 + 卡片阴影）、区块 hover 阴影。
+   注意：这些规则要写在 **console.css**——后台页面只 import 了 console.css，styles/admin.css 从未被引用。 */
+.admin-stat {
+  position: relative;
+  box-shadow: var(--shadow-card);
+}
+
+.admin-stat::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 56px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
+.admin-value {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.admin-block:hover {
+  box-shadow: var(--shadow-card);
+}
