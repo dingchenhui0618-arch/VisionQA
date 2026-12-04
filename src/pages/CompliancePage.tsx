@@ -1,10 +1,11 @@
 // 发布合规评审页（r384）：选平台 → 填内容 → 判定能不能发。
 //
 // 交互约定：这里**只做判定**，「发不发」由用户决定（结论面板底部给「仍要发布」并留痕）。
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, CircleSlash, ScanLine, ShieldCheck } from 'lucide-react'
 import PageHead from '../components/PageHead'
 import type { ToastFn } from '../domain/toast'
+import { listComplianceRecords, saveComplianceRecord, setComplianceDecision, type ComplianceRecord } from '../api/compliance'
 import {
   checkCompliance,
   PLATFORM_PROFILES,
@@ -35,6 +36,9 @@ export function CompliancePage({ onToast }: { onToast?: ToastFn }) {
   const [hasOriginalClaim, setHasOriginalClaim] = useState(false)
   const [coverTextRatio, setCoverTextRatio] = useState('10')
   const [report, setReport] = useState<ReturnType<typeof checkCompliance> | null>(null)
+  // arch/P0-3：判定落库后的记录 id 与历史（刷新页面还能看见「上次判定」）
+  const [recordId, setRecordId] = useState('')
+  const [history, setHistory] = useState<ComplianceRecord[]>([])
   const [decided, setDecided] = useState<'publish' | 'hold' | null>(null)
 
   const redline = PLATFORM_REDLINES[platform]
@@ -52,13 +56,43 @@ export function CompliancePage({ onToast }: { onToast?: ToastFn }) {
     coverTextRatio: Number(coverTextRatio) >= 0 ? Number(coverTextRatio) : null,
   }), [platform, content, title, script, duration, aspect, hasAiLabel, hasOriginalClaim, coverTextRatio])
 
-  const run = () => {
+  // 历史：进页面先读一次，判定后本地插一条，不必刷新
+  useEffect(() => {
+    let alive = true
+    listComplianceRecords()
+      .then((data) => { if (alive) setHistory(data.records || []) })
+      .catch(() => { /* 读不到历史不影响做判定 */ })
+    return () => { alive = false }
+  }, [])
+
+  const run = async () => {
     if (!title.trim() && !script.trim()) {
       onToast?.('先贴一段标题或口播文案再检查', 'info')
       return
     }
     setDecided(null)
-    setReport(checkCompliance(input))
+    const next = checkCompliance(input)
+    setReport(next)
+    try {
+      const saved = await saveComplianceRecord({
+        platform: next.platform,
+        verdict: next.verdict,
+        findings: next.findings.map((item) => ({ id: item.id, level: item.level, title: item.title, basis: item.basis })),
+      })
+      setRecordId(saved.record.id)
+      setHistory((current) => [saved.record, ...current].slice(0, 20))
+    } catch (caught) {
+      onToast?.('判定出来了，但没存进记录：' + (caught instanceof Error ? caught.message : '未知错误'), 'fail')
+    }
+  }
+
+  const choose = async (value: 'hold' | 'publish') => {
+    setDecided(value)
+    if (!recordId) return
+    try {
+      const saved = await setComplianceDecision(recordId, value)
+      setHistory((current) => current.map((item) => (item.id === saved.record.id ? saved.record : item)))
+    } catch { /* 记不住选择不影响这次判定 */ }
   }
 
   const meta = report ? VERDICT_META[report.verdict] : null
@@ -76,7 +110,7 @@ export function CompliancePage({ onToast }: { onToast?: ToastFn }) {
         title="这条内容能不能发"
         desc="按平台规则逐条对：红线词、违禁表述、站外导流、AI 标识、时长与比例。这里只给判定，发不发你自己定。"
         actions={
-          <button type="button" className="vq-button vq-button--primary" onClick={run}>
+          <button type="button" className="vq-button vq-button--primary" onClick={() => void run()}>
             <ScanLine size={15} />
             开始检查
           </button>
@@ -158,6 +192,29 @@ export function CompliancePage({ onToast }: { onToast?: ToastFn }) {
         </div>
       </section>
 
+      {history.length ? (
+        <section className="vq-compliance-history" aria-label="最近的合规判定">
+          <div className="vq-compliance-section-head">
+            <h3>最近的判定</h3>
+            <span className="vq-compliance-hint">{history.length} 条 · 会一直留着（刷新也在）</span>
+          </div>
+          <ul>
+            {history.slice(0, 6).map((row) => (
+              <li key={row.id} className="vq-compliance-history-row">
+                <span className={'vq-compliance-badge level-' + (row.verdict === 'block' ? 'block' : 'fix')}>
+                  {row.verdict === 'pass' ? '可发布' : row.verdict === 'fix' ? '需修改' : '不可发布'}
+                </span>
+                <span className="vq-compliance-history-platform">{row.platform}</span>
+                <span className="vq-compliance-hint">{new Date(row.createdAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+                <span className="vq-compliance-history-decision">
+                  {row.decision === 'publish' ? '仍要发布' : row.decision === 'hold' ? '按建议改' : '还没选'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {report && meta ? (
         <section className={'vq-compliance-report tone-' + meta.tone} aria-live="polite">
           <header className="vq-compliance-verdict">
@@ -195,14 +252,14 @@ export function CompliancePage({ onToast }: { onToast?: ToastFn }) {
               <button
                 type="button"
                 className={'vq-button vq-button--ghost' + (decided === 'hold' ? ' is-chosen' : '')}
-                onClick={() => { setDecided('hold'); onToast?.('已记为「按建议修改后再发」') }}
+                onClick={() => void choose('hold')}
               >
                 按建议改
               </button>
               <button
                 type="button"
                 className={'vq-button' + (decided === 'publish' ? ' is-chosen' : '')}
-                onClick={() => { setDecided('publish'); onToast?.('已记为「我知道了，仍要发布」') }}
+                onClick={() => void choose('publish')}
               >
                 我知道风险，仍要发布
               </button>

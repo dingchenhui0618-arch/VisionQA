@@ -38,7 +38,7 @@
 | 积分 | `credits` + `server/credits.mjs` | 计费中间件 | 顶栏、运行记录 |
 | 数据快照 | `insight_snapshots`（SQLite） + `server/insights.mjs` | 采集器/导入 | 看板 |
 | 拆解任务 | `decompose-jobs.json` + `server/decompose.mjs` | 拆解路由 | 雷达、模板库 |
-| 合规判定 | **页面内状态，未落库**（缺口，见 TASKS P0-3） | — | 页面内 |
+| 合规判定 | `compliance-records.json` + `server/compliance.mjs` | 合规路由（本人） | 合规页历史、作品页（待接） |
 
 ## 4. 重复实现与偏离清单（扫描产出，按价值排序）
 
@@ -49,7 +49,7 @@
 | 3 | 图片模型两套叫法 | 平台 `visionqa-image`（折叠）vs 画布 `gpt-image-2.6/2.5/2`；r388 已展开成四项 | 已对齐命名；画布侧是否改成显式选择待产品确认 → TASKS T-4 |
 | 4 | 生成尺寸与卡片比例不符 | 画布卡片 158×280 竖版，请求 `_genPixelW 1536 × H 1024` 横版 | 画布侧修复（外部服务）→ TASKS T-5 |
 | 5 | 数据看板与作品/成本不连通 | `server/insights.mjs` 中 `projectId` 出现 0 次；`credits` 记账无 projectId | 加字段 + 绑定入口 → TASKS P0-1/2 |
-| 6 | 合规判定不落库 | `CompliancePage` 只有页面内 state | 落库 + 挂作品 → TASKS P0-3 |
+| 6 | ~~合规判定不落库~~ | 已落库到 `compliance-records.json`（arch/P0-3）；「挂到作品」留作下一步 | 已修一半，见 TASKS P0-3 |
 | 7 | 超大文件 | ProjectPage 4535 行/198KB、AgentsPage 3064、server/routes/projects.mjs 2429 | 逐个按「页面壳 + 域逻辑 + 子视图」拆 → TASKS T-2 |
 | 8 | 遗留扩展与旧插件 | `extension/`、`legacy/visionqa-plugin/` 已不再推荐 | 保留（有历史契约），标注 deprecated → TASKS T-3 |
 

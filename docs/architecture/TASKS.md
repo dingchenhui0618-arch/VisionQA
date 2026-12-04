@@ -21,7 +21,7 @@
 - 证据：`src/pages/CompliancePage.tsx` 判定只在 `useState`。
 - 方案：`compliance_records.json`（userId/projectId/platform/verdict/findings/decidedAt/decision）；作品页展示最近一次。
 - 验收：刷新后仍能看到历史判定与用户选择。
-- 状态：todo
+- 状态：**done（第一切片）**：`server/compliance.mjs` + `/api/compliance/records` + 合规页历史列表；跨账号隔离与参数校验有测试。剩余：“挂到作品/模板”的入口。
 
 ## P1 · 删除与归一
 

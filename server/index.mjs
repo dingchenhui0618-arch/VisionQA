@@ -99,6 +99,8 @@ import { createMetricsRouter } from './routes/metrics.mjs'
 import { createInsightsRouter } from './routes/insights.mjs'
 // 拆解任务（r387）：雷达条目 → 拆解任务 → 模板
 import { createDecomposeRouter } from './routes/decompose.mjs'
+// 合规判定记录（arch/P0-3）
+import { createComplianceRouter } from './routes/compliance.mjs'
 import { collectAllByCookie } from './insights.mjs'
 import { currentUser, listUsers, clientIp, isAdmin } from './auth.mjs'
 import { recordClientError } from './client-errors.mjs'
@@ -156,6 +158,7 @@ const featureRoutes = [
   createMetricsRouter(),
   createInsightsRouter(),
   createDecomposeRouter(),
+  createComplianceRouter(),
   // 智能体接入（r315 1b）：只认 Bearer 令牌，不认 vq_session；/api/agent 在 PUBLIC_API 里豁免登录门
   createAgentRouter(),
   createBillingRouter(),

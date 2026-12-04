@@ -34,3 +34,14 @@
   原来的导入正则只认 `from '…'` / `import('…')`，**不认 `import './App.css'` 这种副作用导入**，导致第一次跑把 20 多个在用的 CSS 全判成死文件。
 - 架构守卫加第 5 条：`unimportedCss` 必须为空。
 - 全量测试：**2394 / 2394** 绿（`heavy-lease` 那条并发租约测试偶发一次红，单跑 8/8 通过，属于已知 flake，与本次改动无关）。
+
+## R4 · P0-3 合规判定落库（第一切片）
+
+- 新增 `server/compliance.mjs`：`compliance-records.json` 为唯一权威存储；记录只属于创建者（跨账号 404）；
+  findings 只存可复核字段（id/level/title/basis），不存提示词；decision 记为 hold / publish / null。
+- 新增 `/api/compliance/records`（GET 列表 / POST 落库）与 `/api/compliance/records/:id/decision`；未登录 401。
+- 合规页：判定后立刻落库；页面上多了一块「最近的判定」（平台 / 结论 / 时间 / 我的选择），刷新仍在。
+- 修复路由一个真 bug：创建分支只判了 `segments[0]`，把 `/records/:id/decision` 的 POST 也吃掉了（返回 400 而不是 404）。
+- 测试：`test/compliance-store.test.mjs` **7 条**（落库字段裁剪、参数校验、跨账号隔离、按作品过滤、选择改写、接口层往返、未登录 401）。
+- 全量 **2402 / 2402** 绿；`tsc -b` 0；`oxlint` 0 error；构建通过。
+- 说明：UI 视觉验证放在合并并部署之后（本轮在隔离 worktree，未起生产实例）。
