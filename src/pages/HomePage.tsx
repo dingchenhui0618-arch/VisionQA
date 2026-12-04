@@ -37,7 +37,10 @@ export function HomePage({ userName, onNavigate, onToast }: { userName: string; 
       ])
       setOverview(insight as InsightOverview | null)
       setTemplates((templatePage?.items || []).slice(0, 12))
-      setProjects(((Array.isArray(projectList) ? projectList : []) as unknown as ProjectRow[]).slice(0, 6))
+      // r430：listProjects 返回的是 { items, total }，不是数组——这里按数组处理会永远得到空列表，
+      // 于是首页「我的作品」不管有多少条都说「还没有作品」。两种形状都接住。
+      const rows = Array.isArray(projectList) ? projectList : ((projectList as { items?: ProjectRow[] } | null)?.items || [])
+      setProjects((rows as ProjectRow[]).slice(0, 6))
       setError('')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '首页数据没读到')
