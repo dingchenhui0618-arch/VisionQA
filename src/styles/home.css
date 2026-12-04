@@ -524,3 +524,23 @@
     radial-gradient(56% 66% at 12% 0%, rgba(var(--accent-rgb), 0.42), rgba(var(--accent-rgb), 0) 70%),
     radial-gradient(46% 58% at 92% 100%, rgba(var(--accent-2-rgb), 0.32), rgba(var(--accent-2-rgb), 0) 72%);
 }
+
+/* r412：深色 hero 里的数字去掉渐变裁切，纯白 + 等宽数字；卡片留白收紧 */
+.vq-home-hero .spotlight-card.vq-home-kpi strong {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #ffffff;
+  font-size: var(--text-xl);
+  line-height: 1.2;
+}
+
+.vq-home-hero .spotlight-card.vq-home-kpi {
+  padding: var(--space-3) var(--space-4);
+  gap: var(--space-1);
+}
+
+/* kicker 前面给一点品牌色，标题仍是白 */
+.vq-home-hero .vq-head-kicker::before {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
