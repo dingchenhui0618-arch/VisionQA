@@ -205,3 +205,13 @@ const rows = Array.isArray(projectList) ? projectList : ((projectList)?.items ||
 ![首页我的作品（线上 v0.9.391）](docs/r431-works-cards.png)
 
 验证用的临时作品（`验证用作品 · 卡片渲染`）截图后已删除，工作区不留脏数据。
+
+## r432（2026-12-05）：首页间距收紧、我的资产空状态加图形
+
+| 改动 | 前 | 后 |
+| --- | --- | --- |
+| 区块间距（`.vq-home`） | `space-8` = 48px | `space-6` = **24px**（实测 rowGap 24px） |
+| 区块内间距（`.vq-home-section`） | 默认 | 16px（标题与内容贴紧） |
+| 我的资产空状态 | 纯文字 | 虚线框卡 + 品牌色圆形图标（Boxes），仍是空状态、不造假数据 |
+
+![首页收紧后（线上 v0.9.392）](docs/r432-home-spacing.png)
