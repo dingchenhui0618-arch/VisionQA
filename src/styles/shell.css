@@ -4229,3 +4229,29 @@ body:has(.drawer-backdrop) .vq-toast {
     backdrop-filter: none;
   }
 }
+
+/* r422：登录页右侧面板加极淡品牌光晕 + 表单卡片顶部一截 2px 渐变短线。
+   登录页是第一印象：左边深色极光，右边不能只是一块纯白。 */
+.vq-login-panel {
+  position: relative;
+  background:
+    radial-gradient(52% 42% at 84% 6%, rgba(var(--accent-rgb), 0.10), rgba(var(--accent-rgb), 0) 72%),
+    radial-gradient(48% 40% at 12% 96%, rgba(var(--accent-2-rgb), 0.08), rgba(var(--accent-2-rgb), 0) 74%),
+    var(--canvas);
+}
+
+.vq-login-form-wrap {
+  position: relative;
+  box-shadow: var(--shadow-card);
+}
+
+.vq-login-form-wrap::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 24px;
+  width: 64px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
