@@ -89,3 +89,12 @@ https://canvas.visionqa.cn/        → 200
 https://canvas.wavisionai.cn/      → 301 → https://canvas.visionqa.cn/
 #/board/vq-mx16c8pl 在 iframe 里正常进入画布编辑界面（无登录框）
 ```
+
+### 追加（18:40）：画布前端可信域名
+
+切域名后发现画布被当成「公开网页访客」：`src/features/startup/runtimeMode.ts` 的 `VITE_TRUSTED_HOSTS` 默认只认 `canvas.wavisionai.cn`，
+新域名不在名单里 → 画布退回 localStorage 模式（所以板子是空的、右上角还显示旧域名）。
+已给 `bdc-web.service` 加 drop-in：`VITE_TRUSTED_HOSTS=canvas.visionqa.cn,canvas.wavisionai.cn` 并重启，`https://canvas.visionqa.cn/` 200。
+
+待办：画布内部仍有一个名为「Load failed: vq-mx…」的旧标签（画布自己记的开标签会话），需在画布 UI 里重命名/关闭；
+以及 `vq-mx16c8pl` 板本身 0 节点，那 16 个节点在 `load-failed-vq-mx16c8pl` 板里，要合并过去。
