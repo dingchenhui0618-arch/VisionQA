@@ -175,3 +175,33 @@ React Bits 的 Dock 形态落地：正文底部一枚磨砂胶囊，常驻 4 个
 ### 仍然没验证到的一条
 
 `#/projects` 与首页的「我的作品」当前都没有作品数据（线上 0 条），所以「列表项卡片化」这条只有代码保证、没有截图证据。下轮先用一条真实作品把数据造出来再看。
+
+## r430–r431（2026-12-05）：修掉「首页永远显示没有作品」+ 作品卡证据
+
+### 真 bug（本轮最有价值的一条）
+
+为验证作品卡渲染，先用 API 造了一条作品，结果首页仍然显示「还没有作品」。查 API 明明有 4 条：
+
+```
+GET /api/projects → { items: 4, total: 4 }
+首页 projects 状态 → 0（`listProjects()` 返回的是 { items } 对象）
+```
+
+根因：`HomePage` 把 `listProjects()` 的返回值当数组处理：
+
+```ts
+setProjects((Array.isArray(projectList) ? projectList : []).slice(0, 6))   // 永远是 []
+```
+
+于是**不管有多少条作品，首页都说「还没有作品」**——这也解释了为什么前几轮一直看不到作品卡。
+修法是两种形状都接住：
+
+```ts
+const rows = Array.isArray(projectList) ? projectList : ((projectList)?.items || [])
+```
+
+修复后线上实测：`.vq-home-work.spotlight-card` = **4**，四条真实作品（兔兔/猫耳/毛衣 + 一条验证用）。
+
+![首页我的作品（线上 v0.9.391）](docs/r431-works-cards.png)
+
+验证用的临时作品（`验证用作品 · 卡片渲染`）截图后已删除，工作区不留脏数据。
