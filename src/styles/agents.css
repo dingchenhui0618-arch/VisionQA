@@ -4387,3 +4387,41 @@
   border-color: rgba(var(--accent-rgb), 0.5);
   box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.1), var(--shadow-card);
 }
+
+/* r435：会话列表降密——每项留白 8/12（原来 4/8），两条信息用颜色分层而不是缩小字号
+   （小字统一 14px 的规则继续生效）；选中项左侧加 2px 品牌短线，扫一眼就知道在哪条。 */
+.qc-list {
+  gap: var(--space-2);
+}
+
+.qc-conv-main {
+  padding: var(--space-2) var(--space-3);
+  gap: var(--space-1);
+}
+
+.qc-conv-title {
+  font-weight: var(--weight-medium);
+}
+
+.qc-conv-meta {
+  color: var(--faint);
+}
+
+.qc-conv {
+  position: relative;
+}
+
+.qc-conv.is-active::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 2px;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
+}
+
+.qc-conv.is-active .qc-conv-main {
+  padding-left: var(--space-4);
+}
