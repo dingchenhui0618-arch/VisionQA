@@ -71,3 +71,21 @@ items: 6 条，含 VisionQA 管理员（usr_DHZnmjNxrF0e，lastLoginAt 2026-12-0
 ```
 
 也就是说今天 16:25 那次进入画布**票据交换是真的成功了**（SSO 不是假通）。
+
+### 域名切换完成（2026-12-04 18:30）
+
+| 步 | 结果 |
+| --- | --- |
+| DNS | `canvas.visionqa.cn` → `139.196.123.28`（阿里云解析，2026-12-04 添加，10 分钟 TTL） |
+| 证书 | `certbot --nginx -d canvas.visionqa.cn` 签发成功（`/etc/letsencrypt/live/canvas.visionqa.cn`） |
+| nginx | 主块 `server_name` 收为 `canvas.visionqa.cn`；旧域 `canvas.wavisionai.cn` 单独一块 → **301 到新域名** |
+| 画布前端 | `vite.config.ts` / `vite.build.config.ts` 的 `allowedHosts` 补 `canvas.visionqa.cn`（否则 Vite 直接 403 Blocked request） |
+| 工作台 | `BDC_EMBED_URL=https://canvas.visionqa.cn`（`visionqa.service.d/canvas-trust.conf`） |
+
+实测：
+
+```
+https://canvas.visionqa.cn/        → 200
+https://canvas.wavisionai.cn/      → 301 → https://canvas.visionqa.cn/
+#/board/vq-mx16c8pl 在 iframe 里正常进入画布编辑界面（无登录框）
+```
