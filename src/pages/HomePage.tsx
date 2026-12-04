@@ -129,7 +129,7 @@ export function HomePage({ userName, onNavigate, onToast }: { userName: string; 
             { page: 'radar' as Page, icon: Radar, title: '爆款雷达', desc: '先看别人怎么火，再挑一条复刻' },
             { page: 'templates' as Page, icon: LayoutTemplate, title: '模板库', desc: '脚本与分镜都在，直接开成作品' },
             { page: 'compliance' as Page, icon: ShieldCheck, title: '合规评审', desc: '上线前把风险点过一遍' },
-            { page: 'metrics' as Page, icon: Clapperboard, title: '数据看板', desc: '播放、互动、粉丝按天回看' },
+            { page: 'metrics' as Page, icon: Clapperboard, title: '数据看板', desc: '播放、互动、粉丝按天回看', wide: true },
           ].map((item) => (
             <SpotlightCard
               key={item.page}
