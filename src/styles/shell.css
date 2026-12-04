@@ -4215,15 +4215,17 @@ body:has(.drawer-backdrop) .vq-toast {
   top: 0;
   z-index: 30;
   background: rgba(244, 244, 244, 0.72);
-  backdrop-filter: saturate(180%) blur(16px);
+  /* 顺序不能反：压缩器会把同名的两条去重保留最后一条，
+     写成 -webkit- 在后就会把标准属性丢掉，Chrome 里 backdrop-filter 变成 none。 */
   -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
   border-bottom: 1px solid var(--line-faint);
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .vq-topbar {
     background: var(--canvas);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
