@@ -32,7 +32,8 @@ export const CHAT_FILE_LIMITS = {
   maxPerMessage: 5,
   // 图片单独一档上限：一张 1024 宽的截图按 high 细节约 1.1k token，两张已经够看清一张稿子，
   // 再多就是在为「多传几张」付输入费用，而回答质量并不会跟着涨。
-  imagesPerMessage: 2,
+  // r402：拖拽一次来多张图是常态（4 张图生成也需要）；总量仍受 filesPerMessage 约束，这里只放开图片这一项
+  imagesPerMessage: 8,
   keepFiles: 20,
   zipEntryBytes: 24 * MB,
 }

@@ -4341,3 +4341,28 @@
   font-size: var(--text-2xs);
   color: var(--faint);
 }
+
+/* r402：拖拽投放层——整块对话区都是投放区，拖进来时给一条明确的提示，松手就进附件区 */
+.qc-root {
+  position: relative;
+}
+
+.qc-drop-layer {
+  position: absolute;
+  inset: 8px;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--ink);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.86);
+  pointer-events: none;
+}
+
+.qc-drop-layer span {
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: var(--text-sm);
+}

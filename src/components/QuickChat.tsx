@@ -399,7 +399,7 @@ export default function QuickChat({ onToast }: { onToast?: ToastFn }) {
     window.setTimeout(() => inputRef.current?.focus(), 0)
   }, [])
 
-  const pickFiles = useCallback(async (list: FileList | null) => {
+  const pickFiles = useCallback(async (list: FileList | File[] | null) => {
     if (!list || !list.length) return
     setAttachError('')
     setAttaching(true)
@@ -428,6 +428,59 @@ export default function QuickChat({ onToast }: { onToast?: ToastFn }) {
     setAttached((list) => list.filter((item) => item.id !== id))
     setPreview(null)
   }, [])
+
+  // r402：从桌面 / 微信 / 浏览器直接拖进来（以及剪贴板粘贴图片）。
+  // 拖放与粘贴都走同一个 pickFiles：校验大小、上限、逐个上传，多张按顺序排队进附件区。
+  const [dragging, setDragging] = useState(false)
+  const dragDepth = useRef(0)
+
+  const filesFrom = (transfer: DataTransfer | null) => {
+    if (!transfer) return null
+    const files = transfer.files && transfer.files.length ? transfer.files : null
+    if (files) return files
+    // 从微信 / 某些浏览器拖过来时只有 items（kind=file），要一个个 getAsFile
+    const collected: File[] = []
+    for (const item of Array.from(transfer.items || [])) {
+      if (item.kind !== 'file') continue
+      const file = item.getAsFile()
+      if (file) collected.push(file)
+    }
+    return collected.length ? collected : null
+  }
+
+  const onDragEnter = (event: React.DragEvent) => {
+    if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return
+    event.preventDefault()
+    dragDepth.current += 1
+    setDragging(true)
+  }
+
+  const onDragOver = (event: React.DragEvent) => {
+    if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+  }
+
+  const onDragLeave = (event: React.DragEvent) => {
+    event.preventDefault()
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setDragging(false)
+  }
+
+  const onDrop = (event: React.DragEvent) => {
+    event.preventDefault()
+    dragDepth.current = 0
+    setDragging(false)
+    const files = filesFrom(event.dataTransfer)
+    if (files && files.length) void pickFiles(files as unknown as FileList)
+  }
+
+  const onPaste = (event: React.ClipboardEvent) => {
+    const files = filesFrom(event.clipboardData)
+    if (!files || !files.length) return
+    event.preventDefault()
+    void pickFiles(files as unknown as FileList)
+  }
 
   // 点附件名看原文：解析错了（比如 PDF 只读到半页）用户得能自己看见，而不是只信平台的说法
   const openPreview = useCallback(async (id: string, name: string) => {
@@ -623,7 +676,12 @@ export default function QuickChat({ onToast }: { onToast?: ToastFn }) {
         : ''
 
   return (
-    <div className="qc-root">
+    <div className="qc-root" onDragEnter={onDragEnter} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop} onPaste={onPaste}>
+      {dragging ? (
+        <div className="qc-drop-layer" aria-hidden="true">
+          <span>松开就把图片放进附件区（可一次多张，最多 5 个）</span>
+        </div>
+      ) : null}
       <aside className={'qc-side' + (listOpen ? ' is-open' : '')} aria-label="对话列表">
         <div className="qc-side-head">
           <button type="button" className="qc-new" onClick={newConversation}>

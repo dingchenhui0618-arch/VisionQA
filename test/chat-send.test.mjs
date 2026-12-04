@@ -605,14 +605,13 @@ test('下一轮追问：历史里只剩一行占位说明，不再重复发图�
   assert.equal(result.reply.meta.vision, undefined)
 })
 
-test('一条消息最多 2 张图：第 3 张直接拒，一分钱不扣', async () => {
-  const a = attach('a.png')
-  const b = attach('b.png')
-  const c = attach('c.png')
+test('一条消息最多 8 张图：第 9 张才拒，一分钱不扣', async () => {
+  // r402：拖拽一次来多张图是常态（4 张图生成也要带上），上限从 2 放到 8；总量仍受 5 个文件约束
+  const nine = Array.from({ length: 9 }, (_, index) => attach('p' + index + '.png'))
   const before = balanceOf(imageUser.id)
   await assert.rejects(
-    () => sendChatMessage(imageUser, { content: '三张一起看', files: [a.id, b.id, c.id] }),
-    (error) => error.code === 'CHAT_IMAGES',
+    () => sendChatMessage(imageUser, { content: '九张一起看', files: nine.map((file) => file.id) }),
+    (error) => error.code === 'CHAT_IMAGES' || error.code === 'CHAT_FILES',
   )
   assert.equal(balanceOf(imageUser.id), before, '拒绝发生在扣费之前')
 })

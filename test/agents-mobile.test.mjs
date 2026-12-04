@@ -85,7 +85,8 @@ test('快捷创作的窄屏规则只在 ≤1080 / ≤560 两段里，根元素�
   assert.ok(pageSource.includes('page agx-page'), '快捷创作页根元素要还是 agx-page')
   assert.ok(band, 'agents.css 缺少 ≤1080 的快捷创作页规则')
   assert.ok(phone, 'agents.css 缺少 ≤560 的快捷创作页规则')
-  const outside = agentsCss.slice(0, agentsCss.indexOf('@media (max-width: 1080px)', agentsCss.length - 12000))
+  // 宽度窗口法会被「文件末尾新加的规则」带偏（r402 加拖拽样式后误报）：直接用最后一处 ≤1080 块的位置
+  const outside = agentsCss.slice(0, agentsCss.lastIndexOf('@media (max-width: 1080px)'))
   assert.ok(!outside.includes('.agx-page .agx-mono'), '13px 的 mono 规则要在 ≤1080 里')
 })
 
