@@ -247,3 +247,25 @@ const rows = Array.isArray(projectList) ? projectList : ((projectList)?.items ||
 ### 过程中一个小插曲
 
 本地 `npm run build` 有一次报 `memory allocation of 224376 bytes failed`（宿主内存紧张），重跑即成功；构建产物与线上版本已核对（`/api/version` = 0.9.395）。
+
+## r437–r439（2026-12-05）：我的资产空状态改成两张可选卡
+
+资产页空状态原来是「一段说明 + 两枚按钮」，下面一大片空白。改成两张可选卡：
+
+| 项 | 做法 |
+| --- | --- |
+| 布局 | 两列（≤900 单列），最大宽 760，卡片间距 16 |
+| 卡片 | SpotlightCard；图标圆底 `rgba(--accent-rgb,.10)`、标题、说明、入口四层 |
+| 入口 | 「新建产品资产」/「新建数字人」直接打开既有 builder，不改业务逻辑 |
+
+实测（线上 v0.9.396）：`.vq-asset-choice` = **2**，图标 2 个。
+
+![我的资产空状态（线上 v0.9.396）](docs/r439-assets-choice.png)
+
+### 一次构建事故与纠正
+
+这轮构建先是报 `copyfile film-08.mp4: UNKNOWN error`，随后 rolldown 又报 `memory allocation failed`（宿主可用内存只剩 1.1GB / 16GB）。失败的构建把本地 `dist/` 清掉了，**而第一次部署用的还是上一次的旧产物**（线上仍是旧包，`.vq-asset-choice` = 0）。
+
+纠正：关掉自己早前开的一个多余 Chrome 窗口释放内存 → 重跑构建成功 → **核对 `dist/assets/index-QPCOpV22.js` 与线上入口一致** → 再部署，线上才真正变成 v0.9.396。
+
+教训：构建失败时 `dist/` 可能已被清空，**必须用「入口文件 hash + /api/version」两处核对**，不能只看 deploy 脚本返回成功。
