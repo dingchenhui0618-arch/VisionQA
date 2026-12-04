@@ -20,6 +20,10 @@ test('src 内部不许有循环依赖', () => {
   assert.deepEqual(report.cycles, [], '循环依赖：\n' + report.cycles.map((cycle) => cycle.join(' → ')).join('\n'))
 })
 
+test('没有被任何源文件引入的 CSS 一律红（页面死掉时样式不许留在原地）', () => {
+  assert.deepEqual(report.unimportedCss, [], '这些 CSS 没人 import：\n' + report.unimportedCss.join('\n'))
+})
+
 test('任何页面都必须有人 import（无引用页面一律红）', () => {
   assert.deepEqual(report.unreachablePages, [], '这些页面没人 import，要么接进路由要么删掉：\n' + report.unreachablePages.join('\n'))
 })

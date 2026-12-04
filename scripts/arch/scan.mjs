@@ -25,7 +25,8 @@ function walk(dir, exts, out = []) {
 const rel = (file) => path.relative(ROOT, file).replace(/\\/g, '/')
 const importsOf = (source) => {
   const out = []
-  const re = /(?:from\s+|import\s*\(|require\s*\()\s*['"]([^'"]+)['"]/g
+  // 也要认「副作用导入」：import './App.css' 没有 from 关键字，漏了它会把所有 CSS 都判成没人用
+  const re = /(?:from\s+|import\s*\(|require\s*\(|import\s+)['"]([^'"]+)['"]/g
   let match
   while ((match = re.exec(source))) out.push(match[1].replace(/\\/g, '/'))
   return out
@@ -96,13 +97,21 @@ function dfs(node, stack) {
 }
 for (const node of graph.keys()) if (!state.get(node)) dfs(node, [node])
 
-// 5) 超大文件：>1200 行 或 >90KB
+// 5) 没有被任何源文件引入的 CSS（r390 删掉两个页面后，这份检查挡住了「样式跟着页面死掉却没人发现」）
+const cssFiles = walk(SRC, /\.css$/).map(rel)
+const unimportedCss = cssFiles.filter((file) => {
+  const name = path.basename(file).replace(/\.css$/, '')
+  return ![...sourceText.entries()].some(([other, source]) =>
+    other !== file && importsOf(source).some((spec) => spec.replace(/\\/g, '/').endsWith(name + '.css')),
+  )
+})
+// 6) 超大文件：>1200 行 或 >90KB
 const bigFiles = [...sourceText.entries()]
   .map(([file, text]) => ({ file, kb: Math.round(text.length / 1024), lines: text.split('\n').length }))
   .filter((item) => item.lines > 1200 || item.kb > 90)
   .sort((a, b) => b.lines - a.lines)
 
-const report = { generatedAt: new Date().toISOString(), counts: { ts: tsFiles.length, server: serverFiles.length }, unreachablePages, dupByBase, crossLayer, cycles, bigFiles }
+const report = { generatedAt: new Date().toISOString(), counts: { ts: tsFiles.length, server: serverFiles.length }, unreachablePages, dupByBase, crossLayer, cycles, unimportedCss, bigFiles }
 
 if (process.argv.includes('--json')) {
   process.stdout.write(JSON.stringify(report, null, 2))
@@ -120,7 +129,10 @@ if (process.argv.includes('--json')) {
   console.log('\n[4] 循环依赖（' + cycles.length + ' 条）')
   for (const cycle of cycles.slice(0, 12)) console.log('  · ' + cycle.join(' → '))
   if (!cycles.length) console.log('  （无）')
-  console.log('\n[5] 超大文件（>1200 行 或 >90KB）')
+  console.log('\n[5] 没有被引入的 CSS')
+  for (const file of unimportedCss) console.log('  · ' + file)
+  if (!unimportedCss.length) console.log('  （无）')
+  console.log('\n[6] 超大文件（>1200 行 或 >90KB）')
   for (const item of bigFiles.slice(0, 15)) console.log('  · ' + item.file + '  ' + item.lines + ' 行 / ' + item.kb + 'KB')
   if (!bigFiles.length) console.log('  （无）')
 }
