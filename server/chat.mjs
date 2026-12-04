@@ -803,8 +803,14 @@ export async function sendChatMessage(user, input = {}) {
     // P0-4（路线 A）：这句话像是在要生成，就把工具交给模型；它自己决定出不出、先问还是直接做。
     const lastUser = String((ctx.conv.messages.filter((m) => m.role === 'user').pop() || {}).content || '')
     if (shouldOfferTools(lastUser)) {
-      const { result, tasks } = await callChatWithTools(user, ctx, {})
-      return finishChat(user, ctx, { ...result, tasks })
+      try {
+        const { result, tasks } = await callChatWithTools(user, ctx, {})
+        return finishChat(user, ctx, { ...result, tasks })
+      } catch (error) {
+        // 工具路径出错时把栈留住：这条链路新上线，出问题要能一眼看到是模型、工具还是落盘
+        console.error('[chat-tools] ' + String((error && error.stack) || error))
+        throw error
+      }
     }
     const result = await callTextModel(ctx.messages, {
       temperature: 0.6,
