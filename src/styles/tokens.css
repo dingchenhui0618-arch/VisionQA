@@ -41,6 +41,10 @@
    原则：近黑白为主，语义色只在「通过 / 待确认 / 问题」出现；发丝线、取景框、等宽元数据。 */
 :root {
   --canvas: #f4f4f4;
+  /* r418：卡片阴影。原来全靠一条 1px 描边，白底页面显得很平；
+     用两层（贴地细影 + 远端散影）给卡片一点体量，浅色主题也不脏。 */
+  --shadow-card: 0 1px 2px rgba(17, 17, 17, 0.04), 0 14px 32px -26px rgba(17, 17, 17, 0.22);
+  --shadow-card-hover: 0 1px 2px rgba(17, 17, 17, 0.05), 0 22px 44px -28px rgba(17, 17, 17, 0.3);
   --surface: #fbfbfb;
   --surface-raised: #ffffff;
   --ink: #111111;
@@ -250,3 +254,20 @@ input, select, textarea { transition: border-color var(--dur-1) var(--ease-out),
 /* r356：元数据小字统一到 UI 字体（原来是等宽体，用户要求「全局统一用普惠体」）。
    行内代码与日志块仍用 --font-mono（等宽在那儿才有用），这里只改「小标题 / 编号 / 元数据」这一层。 */
 .vq-mono { font-family: var(--font-ui); letter-spacing: 0.02em; font-size: var(--text-2xs); text-transform: uppercase; color: var(--faint); }
+
+/* r418：内容页的白卡统一加一层阴影，hover 时略抬；只作用于这些实心卡片，不碰输入框与表格 */
+.template-card,
+.vq-project-card,
+.spotlight-card,
+.vq-insight-account,
+.asset-summary > div {
+  box-shadow: var(--shadow-card);
+}
+
+.template-card:hover,
+.vq-project-card:hover,
+.spotlight-card:hover,
+.vq-insight-account:hover,
+.asset-summary > div:hover {
+  box-shadow: var(--shadow-card-hover);
+}
