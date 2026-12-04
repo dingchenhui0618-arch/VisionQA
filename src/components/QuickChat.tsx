@@ -726,12 +726,12 @@ export default function QuickChat({ onToast }: { onToast?: ToastFn }) {
                   <div className="agx-msg-tasks">
                     {message.meta.tasks.map((task) => (
                       <div key={task.id} className="agx-msg-task is-media">
-                        {task.downloadUrl ? (
+                        {task.downloadUrl || task.id ? (
                           task.kind === 'video' ? (
-                            <video src={task.downloadUrl} controls preload="metadata" playsInline className="agx-task-media" />
+                            <video src={task.downloadUrl || '/api/media/tasks/' + task.id + '/file'} controls preload="metadata" playsInline className="agx-task-media" />
                           ) : (
                             <button type="button" className="agx-task-thumb" onClick={() => void openPreview(task.id, task.modelLabel || '生成结果')}>
-                              <img src={task.downloadUrl} alt={task.modelLabel || '生成结果'} loading="lazy" />
+                              <img src={task.downloadUrl || '/api/media/tasks/' + task.id + '/file'} alt={task.modelLabel || '生成结果'} loading="lazy" />
                             </button>
                           )
                         ) : null}
