@@ -176,9 +176,14 @@ export function HomePage({ userName, onNavigate, onToast }: { userName: string; 
             ) : (
               <ul className="vq-home-works">
                 {projects.map((project, index) => (
-                  <li key={String(project.id || index)} className="vq-home-work">
-                    <strong>{String(project.title || project.name || '未命名作品')}</strong>
-                    <span>{String(project.platform || project.stage || '草稿')}</span>
+                  <li key={String(project.id || index)}>
+                    <SpotlightCard className="vq-home-work" intensity={0.12}>
+                      <button type="button" className="vq-home-work-link" onClick={() => onNavigate('projects')}>
+                        <strong>{String(project.title || project.name || '未命名作品')}</strong>
+                        <span>{String(project.platform || project.stage || '草稿')}</span>
+                        <ArrowUpRight size={13} aria-hidden="true" />
+                      </button>
+                    </SpotlightCard>
                   </li>
                 ))}
               </ul>

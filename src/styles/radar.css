@@ -1034,3 +1034,17 @@
 .vq-decompose-state.is-fail {
   color: var(--fail);
 }
+
+/* r428：模板封面统一 3:4 比例（原来按原图比例，卡片高低不齐）；图片裁切填满。 */
+.template-cover {
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: var(--surface-soft);
+}
+
+.template-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

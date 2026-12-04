@@ -633,3 +633,52 @@
     grid-column: span 1;
   }
 }
+
+/* r427：我的作品列表项换成 SpotlightCard；三列信息（标题 / 阶段 / 箭头）保持一行，不撑高 */
+.spotlight-card.vq-home-work {
+  padding: 0;
+}
+
+.vq-home-work-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+}
+
+.vq-home-work-link strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+
+.vq-home-work-link span {
+  flex: none;
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}
+
+.vq-home-work-link svg {
+  flex: none;
+  color: var(--faint);
+}
+
+.vq-home-work-link:hover svg {
+  color: var(--accent);
+}
+
+/* 列表项原来是 li 直接吃 padding：包一层卡片后要清掉，否则双份留白 */
+.vq-home-works li {
+  padding: 0;
+}
