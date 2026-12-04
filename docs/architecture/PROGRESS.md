@@ -12,6 +12,16 @@
 4. **LF 归一**：新增 `.gitattributes`；worktree 里 `core.autocrlf` 会让 4 个反证测试假红，已记进 ADR-002。
 5. **文档**：`docs/architecture/ARCH-MAP.md`（链路/分层/状态所有权/偏离清单）、`TASKS.md`（P0 三条 + T-1..T-5）、`DECISIONS.md`（ADR-001..003）。
 
+## R2 细节（同一会话继续）
+
+**T-1 删除两个无入口页面**（Deletion over Accumulation 的第一次真正落地）：
+
+- 删除：`src/pages/OverviewPage.tsx`（2406 行）、`src/pages/ReviewPage.tsx`（1323 行）、`styles/overview.css`、`styles/review.css`；
+- 删除专属测试 4 个：`overview-showcase` / `overview-radar-mobile` / `review-mobile` / `review-ready`；
+- 迁移 8 处共享测试断言（card-affordance / first-run / list-view / reduced-motion-scroll / button-system / page-width-unify / pill-system / press-motion / press-r333 / press-r340 / scroll / text-readability / promos / promos-admin）；
+- 顺手删掉产品侧的「overview 运营位」：它已无挂载点，属于「后台配了永远不会显示」的死配置（`server/promos.mjs` 白名单 + 3 条默认内容 + 前端 `domain/promos.ts` 白名单）；
+- 结果：`arch:scan` 无引用页面 **0**；全量 **2394 / 2394** 绿；`tsc -b` 0；`oxlint` 0 error；构建通过。
+
 ## 下一轮候选（按价值）
 
 1. **T-1 删除 OverviewPage / ReviewPage**（约 3700 行死代码 + 8 个测试分支要一起收拾，一次批量做完）。

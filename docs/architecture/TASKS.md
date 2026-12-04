@@ -30,7 +30,7 @@
 - 影响面：`test/card-affordance`、`first-run`、`list-view`、`reduced-motion-scroll` 各有针对它们的分支要删；`tokens.css` 有 `.review-page` 根节点声明；`App.tsx` import `overview.css`。
 - 方案（顺序）：① 先改 4 个共享测试删掉对应断言；② 删 4 个专属测试（overview-showcase / overview-radar-mobile / review-mobile / review-ready）；③ 删页面与 CSS + App import + tokens 根节点；④ 跑全量。
 - 验收：`arch:scan` 的 unreachablePages 为空；全量测试绿。
-- 状态：todo（一次批量做，不留半截）
+- 状态：**done**（r390 / commit 见 git log；全量 2394 绿）
 
 ### T-2 巨型文件拆分（按价值排序）
 - 证据：ProjectPage 4535 行/198KB；AgentsPage 3064/119KB；server/routes/projects.mjs 2429/97KB；SystemSection 2188/81KB。
@@ -57,4 +57,5 @@
 
 | 轮次 | 内容 | commit |
 | --- | --- | --- |
-| r390 | 架构扫描工具 + 主题色 SSOT（tokens.css 唯一权威）+ 守卫 + LF 归一 | 见 git log |
+| r390 | 架构扫描工具 + 主题色 SSOT + 架构守卫 + LF 归一 | `7d28d85` / `cfa953b` |
+| r390 | **T-1 删除两个无入口页面**（OverviewPage 2406 行 + ReviewPage 1323 行 + 2 份 CSS + 4 个专属测试 + 8 处测试分支 + overview 运营位） | 本轮 commit |

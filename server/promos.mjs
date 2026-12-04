@@ -16,11 +16,11 @@ import { writeFileAtomic } from './atomic-write.mjs'
 import { storeUnreadable } from './json-store.mjs'
 
 /** 运营位能挂的位置。加位置要同时在页面里放一个 <PromoSlot placement="…">。 */
-export const PROMO_PLACEMENTS = ['overview', 'templates', 'recharge']
+// r390：工作台页下线，overview 位置没有挂载点了，从白名单里去掉（后台不再能配一个永远不会显示的位置）
+export const PROMO_PLACEMENTS = ['templates', 'recharge']
 
 /** 位置的中文名，后台下拉用它，不再在界面里另写一份。 */
 export const PROMO_PLACEMENT_LABELS = {
-  overview: '工作台',
   templates: '模板库',
   recharge: '充值 / 积分',
 }
@@ -58,36 +58,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
  *   3. 一句话说清「点进去能拿到什么」，不写「赋能 / 一站式 / 全新升级」这类空话。
  */
 export const DEFAULT_PROMOS = [
-  {
-    id: 'rooms-beta',
-    placement: 'overview',
-    weight: 20,
-    kicker: 'Beta · 聊天室',
-    title: '把几个智能体放进同一个房间',
-    body: '房间里你说一句，平台智能体接一句：起草、拆结构、找选题。每轮 1 积分，答不上来全额退回。',
-    cta: '去聊天室',
-    page: 'rooms',
-  },
-  {
-    id: 'radar-to-template',
-    placement: 'overview',
-    weight: 10,
-    kicker: '复刻主线',
-    title: '从一条爆款到一份可复用模板',
-    body: '爆款雷达搜抖音与小红书，拆出钩子、结构与分镜；落进模板库就能直接拿去改编。',
-    cta: '去爆款雷达',
-    page: 'radar',
-  },
-  {
-    id: 'review-evidence',
-    placement: 'overview',
-    weight: 0,
-    kicker: '视觉评审',
-    title: '按帧给结论，每条带证据',
-    body: '抽帧逐条标出问题与像素锚点，评审结论可以回写到作品，作为封版依据。',
-    cta: '去视觉评审',
-    page: 'review',
-  },
+  // r390：工作台页（OverviewPage）下线后，挂在 overview 的三条默认运营位一并删除
   // r322 补上充值页：位置白名单里一直有 recharge，但没有任何页面挂载点，
   // 后台配了也看不见；补挂载点的同时得给一条默认内容，否则生产（后台没存过）那个槽是空的。
   // 数字都按真实单价写（复刻 10 / 出图 5 / 4 秒视频 15），失败全额退回。

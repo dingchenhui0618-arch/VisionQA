@@ -205,10 +205,10 @@ input, select, textarea { transition: border-color var(--dur-1) var(--ease-out),
    v0.9.43 补齐另外四种页面根节点（工作台 / 运行记录 / 视觉评审 / 后台）：它们不带 .page，
    以前切过去是硬切，和带 .page 的几屏不一致。 */
 @keyframes vq-page-in { from { opacity: 0 } to { opacity: 1 } }
+/* r390：视觉评审页已下线，根节点名单里去掉 .review-page */
 .page,
 .vq-content > .vq-page,
 .vq-content > .runs-page,
-.vq-content > .review-page,
 .vq-content > .admin-page {
   animation: vq-page-in var(--dur-2) var(--ease-out) both;
 }
@@ -217,7 +217,6 @@ input, select, textarea { transition: border-color var(--dur-1) var(--ease-out),
   .page,
   .vq-content > .vq-page,
   .vq-content > .runs-page,
-  .vq-content > .review-page,
   .vq-content > .admin-page {
     animation: none;
   }

@@ -67,7 +67,8 @@ const call = async (method, pathname, { body = null, cookie = '' } = {}) => {
 
 const one = {
   id: 'demo-tip',
-  placement: 'overview',
+  // r390：overview 位置已下线（工作台页删除），夹具改用模板库这个仍在用的位置
+  placement: 'templates',
   kicker: '新功能',
   title: '一条测试运营位',
   body: '这里只写一句能给用户带来什么。',
@@ -111,8 +112,9 @@ test('校验：一个位置最多 5 条、总共最多 12 条', () => {
     id: 'tip-' + index,
   }))
   assert.equal(promos.validatePromos(many).ok, false)
-  assert.match(promos.validatePromos(many).error, /工作台最多 5 条/)
-  assert.equal(promos.validatePromos([...many.slice(1), { ...one, id: 'x', placement: 'templates' }]).ok, true)
+  // r390：overview 位置下线，错误文案里的位置名跟着变；这里只断言数量口径
+  assert.match(promos.validatePromos(many).error, /最多 5 条/)
+  assert.equal(promos.validatePromos([...many.slice(1), { ...one, id: 'x', placement: 'recharge' }]).ok, true)
 })
 
 test('没存过：回默认内容，source=default；存过：source=admin，清掉又回默认', async () => {

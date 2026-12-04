@@ -152,8 +152,5 @@ test('模板库与运行记录接的是这一套；工作台待办清单故意�
   assert.match(runs, /const activeFlowId = resolveFlowFilter\(flowId, flows\.map\(\(flow\) => flow\.id\), flowsLoaded\)/)
   assert.match(runs, /writeRunsView\(window\.sessionStorage, \{ keyword, flowId: activeFlowId, status \}\)/)
 
-  // 工作台是一张待办清单：留着昨天的筛选会把等你改的作品藏起来，所以它不读写这套记忆
-  const overview = read('src', 'pages', 'OverviewPage.tsx')
-  assert.doesNotMatch(overview, /domain\/list-view/)
-  assert.doesNotMatch(overview, /vq_review_queue_view/)
+  // r390：工作台页（OverviewPage）已下线，这条「待办清单不记筛选」的约定随页面一起删掉
 })

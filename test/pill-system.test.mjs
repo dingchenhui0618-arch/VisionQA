@@ -75,7 +75,4 @@ test('胶囊窄屏不被抻长、也不折字', () => {
   }
 })
 
-test('评审页页头三颗胶囊允许换行', () => {
-  const css = read('src', 'styles', 'review.css')
-  assert.match(css, /\.review-head-status \{[^}]*flex-wrap:\s*wrap;/, '三颗胶囊在 390 上会把页面顶出横向滚动')
-})
+// r390：视觉评审页已下线，页头三颗胶囊那条断言随页面一起删除（合规评审页的表单没有胶囊行）

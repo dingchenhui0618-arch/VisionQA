@@ -50,37 +50,6 @@ test('无限画布服务没连上时，界面上出现的是中文可行动的�
   assert.equal(canvasErrorMessage(new Error('canvas not found')), 'canvas not found')
 })
 
-test('工作台的「空账号」分支接的是六个真实计数，四块名字对得上页面里那四块', () => {
-  const page = read('src', 'pages', 'OverviewPage.tsx')
-  assert.match(page, /import \{ isFirstRun \} from '\.\.\/domain\/first-run'/)
-  assert.match(page, /const firstRun = !loading && isFirstRun\(\{/)
-  for (const field of ['projects', 'canvases', 'templates', 'runs', 'deliveries', 'shares']) {
-    assert.match(page, new RegExp('\\b' + field + ':'), '空账号判据少了 ' + field + ' 这一路')
-  }
-  assert.match(page, /deliveries: deliveryTotal/, '交付这一路要读服务端的总条数，不是本页取回的那一页长度')
-  assert.match(page, /failed: errors\.length/, '读失败的接口数必须参与判断')
-  for (const title of ['评审等你看的', '交出去的', '最近运行', '分享出去的链接']) {
-    const count = page.split("'" + title + "'").length - 1
-    assert.ok(count >= 1, '第一屏承诺出现的区块在页面里找不到：' + title)
-  }
-})
-
-test('空账号那一屏不再渲染评审 / 交付 / 运行 / 分享四块，四块只在非空分支里', () => {
-  const page = read('src', 'pages', 'OverviewPage.tsx')
-  const firstRunAt = page.indexOf('{firstRun ? (')
-  assert.ok(firstRunAt > 0, '找不到空账号分支')
-  const elseAt = page.indexOf(') : (', firstRunAt)
-  assert.ok(elseAt > firstRunAt, '空账号分支后面没有 else 分支')
-  const reviewAt = page.indexOf('vq-section vq-review-queue"')
-  const shareAt = page.indexOf('vq-section vq-share-summary"')
-  const footAt = page.indexOf('vq-overview-foot')
-  assert.ok(reviewAt > elseAt, '评审队列没有被关进「非空账号」分支')
-  assert.ok(shareAt > elseAt, '分享汇总没有被关进「非空账号」分支')
-  assert.ok(footAt > shareAt, '页脚要在条件分支后面（它两边都显示）')
-  // 页头不再把「新建画布」按成实心主按钮：这一屏的主按钮是主卡里那个
-  assert.doesNotMatch(page, /className="vq-button vq-button--primary" onClick=\{onCreateCanvas\}/)
-})
-
 test('空作品页按模板库条数分流：模板库也空就去发现，而不是送进空库', () => {
   const page = read('src', 'pages', 'ProjectsPage.tsx')
   assert.match(page, /import \{ listTemplates \} from '\.\.\/api\/radar'/)
