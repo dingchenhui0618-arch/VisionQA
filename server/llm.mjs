@@ -31,15 +31,18 @@ async function callOnce(messages, model, { temperature = 0.3, maxTokens = 2000, 
   // signal 是「用户停止运行」的通道（v0.9.101）：传下去之后 fetch 会被立刻中止，不再换模型重试
   const { message, finishReason, usage } = await chatCompletion({ model, messages, temperature, maxTokens, json, meter, signal, extra })
   const content = String(message.content || '').trim()
-  // 推理型模型偶发把整段输出塞进 reasoning_content、content 为空：
-  // 换下一个候选模型，绝不把思考过程当答案返回。
-  if (!content) {
+  // P0-4：工具调用（route A）——上游返回 tool_calls 时，正文可能为空但这次调用是有效的，
+  // 不能当成「没有返回内容」去重试。调用方拿到 toolCalls 自己去执行工具，再把结果发回上游。
+  const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : []
+  if (!content && !toolCalls.length) {
+    // 推理型模型偶发把整段输出塞进 reasoning_content、content 为空：
+    // 换下一个候选模型，绝不把思考过程当答案返回。
     throw Object.assign(
       new Error('模型 ' + model + (message.reasoning_content ? ' 只返回了推理过程（content 为空）' : ' 没有返回内容')),
       { retryable: true },
     )
   }
-  return { text: content, model, finishReason: String(finishReason || ''), usage: usage || null }
+  return { text: content, toolCalls, model, finishReason: String(finishReason || ''), usage: usage || null }
 }
 
 export async function callTextModel(messages, options = {}) {

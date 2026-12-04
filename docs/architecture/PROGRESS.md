@@ -65,3 +65,12 @@
   - `resolveSelection`：任意可解析比例都算尺寸并按「写死」提交；显式像素尺寸优先；**解析不出的比例明确 400**，不再静默 1:1；
   - 参考图：图片多参考模式 2–16 张（`IMAGE_REF_MAX=16`），`ASSET_REF_CAP` 12 → 16（按上游 specs）；
 - 测试：`test/media-ratio-open.test.mjs` **6 条**；全量 **2411 / 2411** 绿。
+
+## R7 · 对话即生成：工具层落地（P0-4 第二切片前半）
+
+- 生产探针确认上游 `deepseek-flash` 支持 `tool_calls`（tools + auto，返回 1 个调用且带正文）。
+- `server/chat-tools.mjs`：`generate_image`（一次最多 **4 张**）/ `generate_video`（一次最多 **1 条**）；
+  `ratio` 必填（缺了就报错，让模型先问用户）；`referenceIds` 认不出来明确报错；工具复用 `startChatMedia`（限流桶、校验、扣费、退款同一套）。
+- `server/llm.mjs`：调用结果带 `toolCalls`；「只有 tool_calls 没有正文」的轮次不再被判成空回答重试。
+- 测试：`test/chat-tools.test.mjs` **7 条**（预算夹取、视频 1 条、缺比例报错、参考图解析、未知工具）。
+- 全量 **2418**：2414 通过；4 条失败全是已知的队列/租约并发 flake（单跑 8/8 绿，与本次改动无关）。

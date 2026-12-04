@@ -74,3 +74,8 @@
   4. 跨轮参考图：会话内保留最近 N 张已发送素材，工具参数可用 `referenceIds` 引用「刚才那张」；
   5. 旧的「开头就是生成指令」关键词路径**删除**，不留两套入口。
 - 状态：doing（第一切片已提交，第二切片待做）
+
+- 追加（r393）：`server/chat-tools.mjs` 已落地 —— `generate_image`（n ≤4）/ `generate_video`（≤1）两个工具、
+  参考图 id 解析、缺参数明确报错；`server/llm.mjs` 的调用结果现在带回 `toolCalls`（只返回 tool_calls 的轮次不再被当成「空回答」重试）。
+  剩余：在 `chat.mjs` 的 `sendChatMessage` / `streamChatMessage` 里接上工具循环（执行 → 回传 → 再要一句总结），
+  以及前端「比例/尺寸胶囊 + 单框」和跨轮参考图。
