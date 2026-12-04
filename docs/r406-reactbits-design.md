@@ -1,0 +1,37 @@
+# r406–r413 视觉升级（React Bits 组件落地）
+
+用户反馈：「当前黑白状态的页面不是很高级」。本轮从 https://site.txbai.com/reactbits/（React Bits 组件库中文镜像）自选组件落地，
+约束仍然遵守项目底线（4/8 栅格、禁大面积渐变、无 emoji、颜色先 token）。
+
+## 采用了哪些组件
+
+| 组件 | 来源 | 用在哪 | 改写要点 |
+| --- | --- | --- | --- |
+| **SpotlightCard** | React Bits / Components | 工作台 KPI 卡、数据看板账号卡 | 原版 10KB（beam 形状/点击闪光/颗粒），收敛成 `{ children, color, size, intensity, theme }`，rAF 平滑跟随指针 |
+| **CountUp** | React Bits / TextAnimations | 工作台 KPI 数字 | 原版依赖 `motion/react`，这里用 rAF + IntersectionObserver 复刻观感 |
+| **Aurora 思路（纯 CSS）** | React Bits / Backgrounds | 工作台 hero、登录页左栏 | 不上 WebGL 着色器，改用两层径向渐变 + 低透明度，避免整屏彩色 |
+
+## 视觉决策
+
+- 品牌强调色：`--accent #5b5bd6` + `--accent-2 #129fa8`（两个 token，不做彩虹）；
+- 工作台 hero 改成**深色极光面板**（`#0e0e12` + 低透明径向光晕 + 白字 + 深色 KPI 卡），形成「一深一浅」的层次；
+- KPI 数字回到墨色/白色（渐变大字在白底上对比度不够，读着发灰），高级感交给 2px 品牌渐变条、光斑与光晕；
+- 导航激活项 2px 竖线换成品牌渐变；
+- 数据看板账号卡接入 SpotlightCard，并补回内容内边距。
+
+## 过程里修掉的真 bug
+
+1. KPI 卡换成 SpotlightCard 后内容槽默认 `block`，标签与数字挤在一行 —— 内容槽补 `display: grid`；
+2. 渐变文字的 `-webkit-text-fill-color: transparent` 会盖住 `color`，深色卡上的数字因此显灰 —— 显式填回白色；
+3. 一次部署里 CSS 实际没写进文件（先改代码后写样式的顺序错），导致「深色 hero」上线后仍是浅色 —— 已核对 dist 内含 `#0e0e12` 再发。
+
+## 验收截图
+
+![深色 hero（最终）](docs/r412-hero-final.png)
+![数据看板账号卡光斑](docs/r408-insights-spotlight.png)
+
+## 下一轮候选（已评估未做）
+
+- Tilted Card / Magic Bento：作品与模板卡片的三维倾角与网格排布；
+- Dock：底部工具条（快捷创作/画布/工作流）；
+- Threads / Beams：登录页背景（WebGL，需评估包体与帧率）。

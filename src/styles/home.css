@@ -544,3 +544,8 @@
 .vq-home-hero .vq-head-kicker::before {
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
 }
+
+/* r413：渐变文字留下的 -webkit-text-fill-color: transparent 会盖住 color，深色卡上的数字必须显式填回白色 */
+.vq-home-hero .spotlight-card.vq-home-kpi strong {
+  -webkit-text-fill-color: #ffffff;
+}
