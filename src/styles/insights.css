@@ -577,3 +577,37 @@
 .spotlight-card.vq-insight-account {
   padding: 0;
 }
+
+/* r417：数据看板 KPI 换成 SpotlightCard 后，内容槽保留原来的竖排；数字上等宽 */
+.spotlight-card.vq-insight-kpi {
+  padding: var(--space-4);
+}
+
+.spotlight-card.vq-insight-kpi .spotlight-card__body {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.spotlight-card.vq-insight-kpi strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 模板库汇总三格也用同一种卡片语言：标签在上、数字在下、左上角品牌短线 */
+.template-summary > div {
+  position: relative;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.template-summary > div::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 56px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}

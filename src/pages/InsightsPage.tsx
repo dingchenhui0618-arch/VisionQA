@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ArrowUpRight, Download, KeyRound, Link2, Plus, RefreshCw, Table2, Trash2, X } from 'lucide-react'
 import PageHead from '../components/PageHead'
 import { SpotlightCard } from '../components/SpotlightCard'
+import { CountUp } from '../components/CountUp'
 import { useModalFocus } from '../components/useModalFocus'
 import {
   authorizeInsightAccount,
@@ -575,11 +576,11 @@ export function InsightsPage({ onToast }: { onToast?: ToastFn }) {
           { label: '粉丝合计', value: num(kpis?.followers), delta: kpis?.todayFansDelta },
           { label: '已发布', value: num(kpis?.posts), delta: null },
         ].map((item) => (
-          <div className="vq-insight-kpi" key={item.label}>
+          <SpotlightCard className="vq-insight-kpi" key={item.label} intensity={0.14}>
             <span className="vq-insight-label">{item.label}</span>
-            <strong>{item.value}</strong>
+            <strong>{item.value === '—' ? '—' : <CountUp end={Number(String(item.value).replace(/,/g, ''))} />}</strong>
             {item.delta !== null && item.delta !== undefined ? <span className="vq-insight-delta">今日 {deltaText(item.delta)}</span> : <span className="vq-insight-delta is-quiet">按天采集</span>}
-          </div>
+          </SpotlightCard>
         ))}
       </section>
 
