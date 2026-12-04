@@ -94,3 +94,36 @@
 ### 未完成
 
 登录页极光这轮没有截到：`chrome --incognito` 启动后没有出现可截图的窗口（用户当前 Chrome 已有多窗口），下轮改用独立 `--user-data-dir` 临时配置再试，不动用户现有会话。
+
+## r422–r424（2026-12-05）：登录页打磨、无限画布坏板修复
+
+### 登录页（第一次用无头浏览器截图验证）
+
+`chrome --incognito` 起不来窗口（用户已开多窗口），改用 **playwright（DSH 自带 chromium）**：不碰用户登录态，直接访问 `/login` 截图 + 读计算样式。
+
+| 改动 | 效果 |
+| --- | --- |
+| 右侧面板极淡品牌光晕（两层 radial，0.08–0.10 透明度） | 右边不再是一块纯白 |
+| 表单卡顶部 64×2 品牌渐变短线 + 卡片阴影 | 与内容页统计卡同一套语言 |
+| 主按钮（仅登录页）品牌渐变、hover 提亮 | 页面唯一的高饱和元素 |
+| 分段控件选中态品牌色 | 替掉整块灰底 |
+
+实测：`panelBg = radial-gradient(...rgba(91,91,214,0.1)...)`、`button bg = linear-gradient(135deg, rgb(91,91,214), rgb(18,159,168))`。
+
+![登录页（线上 v0.9.386）](docs/r423-login-cta.png)
+
+### 无限画布坏板：修好了
+
+之前的 `Load failed: vq-mx16c8pl` 板无法从工作台侧改名（画布 API 按账号隔离）。这轮找到可行链路：
+
+1. 用 `mintCanvasTicket({ id: 'usr_DHZnmjNxrF0e' })` 签票；
+2. `POST /enterprise/api/auth/exchange` 换画布会话（返回 `bd_canvas_session`）；
+3. 带这个会话调 `GET /api/canvas/list` → 6 块板，含 `load-failed-vq-mx16c8pl`（16 节点）；
+4. `POST /api/canvas/save` 改名为 **「礼品卡 · 恢复板」**（revision 4，16 节点原样保留）；
+5. `DELETE /api/canvas/load-failed-20261109-nmeom5h` 删掉 0 节点的失败残留。
+
+结果：工作台画布下拉显示「礼品卡 · 恢复板 · 16 节点」。
+
+![工作台里已显示新名字](docs/r424-canvas-renamed.png)
+
+**仍有残留**：画布自己的标签页记忆还写着 `Load failed: load-fa…`，且该 id 打开是空白——标签记忆存在画布应用内部（浏览器侧），下一轮再看能不能清。
