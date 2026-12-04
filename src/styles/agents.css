@@ -4293,3 +4293,51 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* r400：用户气泡是深底白字，全局 ::selection 会把选中后的字刷成近黑 —— 选中就看不见自己的话。
+   这里给深底气泡单独一组选中色（浅底高亮 + 白字）。 */
+.qc-msg--user .qc-bubble::selection {
+  background: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.qc-msg--user .qc-bubble::-moz-selection {
+  background: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+/* 生成任务卡片：图/视频本体 + 一行参数说明 */
+.agx-msg-task.is-media {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  max-width: 240px;
+}
+
+.agx-task-thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.agx-task-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.agx-task-media {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+}
+
+.agx-task-meta {
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}

@@ -69,7 +69,18 @@ export type ChatMessage = {
         streamed?: boolean
         media?: ChatMediaInfo
         // P0-4：这一轮用工具开出来的生成任务（图片/视频，可能有 4 条）
-        tasks?: { id: string; kind: string; ratio?: string; size?: string; duration?: number; model?: string; modelLabel?: string }[]
+        tasks?: {
+          id: string
+          kind: string
+          ratio?: string
+          size?: string
+          duration?: number
+          model?: string
+          modelLabel?: string
+          /** 生成文件的取件地址（没有它聊天里就只能显示一行文字） */
+          downloadUrl?: string
+          file?: { mime?: string; bytes?: number } | null
+        }[]
       }
     | null
   // 这一轮带的附件（只留名字、字数与来源）：原文在服务端，聊天记录里不重复存

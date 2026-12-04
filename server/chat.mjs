@@ -748,7 +748,22 @@ function finishChat(user, ctx, result) {
       thinking: ctx.options.thinking,
       finishReason: result?.finishReason || '',
       // P0-4：这一轮用工具开了哪些生成任务（界面在气泡里画卡片用）
-      ...(tasks.length ? { tasks: tasks.map((task) => ({ id: task.id, kind: task.kind, ratio: task.ratio, size: task.size, duration: task.duration, model: task.model, modelLabel: task.modelLabel })) } : {}),
+      ...(tasks.length
+        ? {
+            tasks: tasks.map((task) => ({
+              id: task.id,
+              kind: task.kind,
+              ratio: task.ratio,
+              size: task.size,
+              duration: task.duration,
+              model: task.model,
+              modelLabel: task.modelLabel,
+              // 没有这一项，聊天里就只剩一行字、看不到图（用户 2026-12-04 报的就是这个）
+              downloadUrl: task.downloadUrl || '',
+              file: task.file || null,
+            })),
+          }
+        : {}),
       usage: result?.usage || null,
       streamed: Boolean(result?.streamed),
       truncated,

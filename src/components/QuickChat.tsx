@@ -725,13 +725,23 @@ export default function QuickChat({ onToast }: { onToast?: ToastFn }) {
                 {Array.isArray(message.meta?.tasks) && message.meta.tasks.length ? (
                   <div className="agx-msg-tasks">
                     {message.meta.tasks.map((task) => (
-                      <span key={task.id} className="agx-msg-task">
-                        {task.kind === 'video' ? '视频' : '图片'}
-                        {task.ratio ? ' · ' + task.ratio : ''}
-                        {task.size ? ' · ' + task.size : ''}
-                        {task.duration ? ' · ' + task.duration + 's' : ''}
-                        <em>{task.modelLabel || task.model || '生成中'}</em>
-                      </span>
+                      <div key={task.id} className="agx-msg-task is-media">
+                        {task.downloadUrl ? (
+                          task.kind === 'video' ? (
+                            <video src={task.downloadUrl} controls preload="metadata" playsInline className="agx-task-media" />
+                          ) : (
+                            <button type="button" className="agx-task-thumb" onClick={() => void openPreview(task.id, task.modelLabel || '生成结果')}>
+                              <img src={task.downloadUrl} alt={task.modelLabel || '生成结果'} loading="lazy" />
+                            </button>
+                          )
+                        ) : null}
+                        <span className="agx-task-meta">
+                          {task.kind === 'video' ? '视频' : '图片'}
+                          {task.ratio ? ' · ' + task.ratio : ''}
+                          {task.size ? ' · ' + task.size : ''}
+                          {task.duration ? ' · ' + task.duration + 's' : ''}
+                        </span>
+                      </div>
                     ))}
                   </div>
                 ) : null}
