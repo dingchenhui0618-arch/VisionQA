@@ -269,3 +269,17 @@ const rows = Array.isArray(projectList) ? projectList : ((projectList)?.items ||
 纠正：关掉自己早前开的一个多余 Chrome 窗口释放内存 → 重跑构建成功 → **核对 `dist/assets/index-QPCOpV22.js` 与线上入口一致** → 再部署，线上才真正变成 v0.9.396。
 
 教训：构建失败时 `dist/` 可能已被清空，**必须用「入口文件 hash + /api/version」两处核对**，不能只看 deploy 脚本返回成功。
+
+## r440–r441（2026-12-05）：合规评审页的品牌强调
+
+先把路由搞清楚了：导航里的「合规评审」是 `#/review`（不是 `#/compliance`，后者会回落到工作台），对应 `CompliancePage`。
+
+| 元素 | 前 | 后 |
+| --- | --- | --- |
+| 选中胶囊 | 纯黑底白字 | 品牌淡底 `rgba(91,91,214,.10)` + 品牌色文字，未选中 hover 提亮 |
+| 输入/下拉聚焦 | 默认描边 | 品牌色描边 + 3px 淡光圈 |
+| 「开始检查」按钮 | 墨黑 | 品牌渐变（这一页唯一的高饱和控件） |
+
+实测：chip `rgba(91,91,214,0.1)` / `rgb(91,91,214)`，按钮 `linear-gradient(135deg, rgb(91,91,214), rgb(18,159,168))`。
+
+![合规评审（线上 v0.9.397）](docs/r441-compliance-accent.png)
