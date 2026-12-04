@@ -8,10 +8,7 @@
   --surface-raised: #ffffff;
   --surface-soft: #f6f6f6;
   --ink: #111111;
-  --ink-soft: #494949;
-  --ink-faint: #5c5c5c;
-  --muted: #494949;
-  --faint: #5c5c5c;
+  /* r390（架构）：与 shell.css 同理，这四项的权威定义在 tokens.css，这里不再重复字面值 */
   --line: rgba(17, 17, 17, 0.1);
   --line-strong: rgba(17, 17, 17, 0.2);
   --line-faint: rgba(17, 17, 17, 0.06);

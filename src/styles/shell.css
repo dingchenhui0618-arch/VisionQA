@@ -6,9 +6,9 @@
   --surface: #fbfbfb;
   --surface-raised: #ffffff;
   --ink: #111111;
-  /* r382：这两项从 tokens 的改动被这里的字面值盖掉了，同步加深一档（字不再「像没墨」） */
-  --muted: #494949;
-  --faint: #5c5c5c;
+  /* r390（架构）：主题色的权威定义只有一处 —— tokens.css 的 :root。
+     这里原本把 --muted/--faint 又写了一遍字面值，r382 调对比度时就被它盖掉过一次。
+     删掉重复声明，让它继承 :root；守卫测试 test/theme-ssot.test.mjs 防回归。 */
   --line: rgba(17, 17, 17, 0.1);
   --line-strong: rgba(17, 17, 17, 0.2);
   --line-faint: rgba(17, 17, 17, 0.06);
