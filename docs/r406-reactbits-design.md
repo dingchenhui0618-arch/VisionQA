@@ -233,3 +233,17 @@ const rows = Array.isArray(projectList) ? projectList : ((projectList)?.items ||
 实测：`.radar-toolbar` = 白底 `rgb(255,255,255)` + 阴影已生效。
 
 ![爆款雷达（线上 v0.9.393）](docs/r434-radar-after.png)
+
+## r435–r436（2026-12-05）：会话列表降密、看板账号卡层级
+
+| 页面 | 改动 | 验收 |
+| --- | --- | --- |
+| 快捷创作会话列表 | 每项留白 4/8 → **8/12**；二级信息（条数·时间）保持 14px 只换颜色到 `--faint`（小字统一 14px 的规则不破）；选中项左侧 2px 品牌渐变短线 | 线上 `.qc-conv-main` padding = **8px 12px**，11 条会话 |
+| 数据看板账号卡 | 平台名（小字灰）→ 账号名（**17px 墨色 500**）→ 粉丝行，三层各留 4/8 | 线上 `.vq-insight-account-name` = 17px / `rgb(17,17,17)` |
+
+![会话列表（线上 v0.9.394）](docs/r435-chat-list.png)
+![数据看板账号卡（线上 v0.9.395）](docs/r436-metrics-cards.png)
+
+### 过程中一个小插曲
+
+本地 `npm run build` 有一次报 `memory allocation of 224376 bytes failed`（宿主内存紧张），重跑即成功；构建产物与线上版本已核对（`/api/version` = 0.9.395）。
