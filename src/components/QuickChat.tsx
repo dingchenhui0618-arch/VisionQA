@@ -477,8 +477,9 @@ export default function QuickChat({ onToast }: { onToast?: ToastFn }) {
     }
   }, [onToast])
 
-  const send = useCallback(async () => {
-    const content = draft.trim()
+  // override：胶囊点一下就把「3:4」这样的一条当成用户消息发出去（不等 draft 状态更新）
+  const send = useCallback(async (override?: string) => {
+    const content = String(override ?? draft).trim()
     if (!content || sending || attaching) return
     const files = attached
     // 生成设置要在这一句还留在 draft 里的时候算：下面 setDraft('') 之后就算不出「这句是图还是视频」了
@@ -721,6 +722,26 @@ export default function QuickChat({ onToast }: { onToast?: ToastFn }) {
                   <div className="qc-bubble">{message.content}</div>
                 )}
                 {message.meta?.media ? <MediaTaskCard media={message.meta.media} /> : null}
+                {Array.isArray(message.meta?.tasks) && message.meta.tasks.length ? (
+                  <div className="agx-msg-tasks">
+                    {message.meta.tasks.map((task) => (
+                      <span key={task.id} className="agx-msg-task">
+                        {task.kind === 'video' ? '视频' : '图片'}
+                        {task.ratio ? ' · ' + task.ratio : ''}
+                        {task.size ? ' · ' + task.size : ''}
+                        {task.duration ? ' · ' + task.duration + 's' : ''}
+                        <em>{task.modelLabel || task.model || '生成中'}</em>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                {message.role === 'assistant' && !message.meta?.media && !(Array.isArray(message.meta?.tasks) && message.meta.tasks.length) && /比例|尺寸|竖版|横版|方图/.test(message.content) ? (
+                  <div className="agx-msg-chips" role="group" aria-label="选择比例或尺寸">
+                    {['1:1', '3:4', '4:3', '9:16', '16:9', '1:1.42', '1152x1536', '1536x1024'].map((value) => (
+                      <button key={value} type="button" className="agx-msg-chip" onClick={() => void send(value)}>{value}</button>
+                    ))}
+                  </div>
+                ) : null}
                 {message.files?.length ? (
                   <div className="qc-files">
                     {message.files.map((file) => (

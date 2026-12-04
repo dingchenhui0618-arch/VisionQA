@@ -2047,6 +2047,8 @@ export function AgentsPage({
           latencyMs: result.latencyMs,
           tools: result.tools,
           draft: result.draft ?? null,
+          // P0-4：工具开出来的生成任务（对话预设这条路径同样要显示卡片）
+          tasks: (result as unknown as { tasks?: ChatMessage['tasks'] }).tasks,
           at: Date.now(),
         }
         const finalMessages = [...nextMessages, replyMessage]

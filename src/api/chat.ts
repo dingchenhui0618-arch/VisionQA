@@ -60,7 +60,17 @@ export type ChatMessage = {
   model?: string
   ms?: number
   meta?:
-    | { tools?: string[]; thinking?: boolean; finishReason?: string; usage?: unknown; files?: string[]; streamed?: boolean; media?: ChatMediaInfo }
+    | {
+        tools?: string[]
+        thinking?: boolean
+        finishReason?: string
+        usage?: unknown
+        files?: string[]
+        streamed?: boolean
+        media?: ChatMediaInfo
+        // P0-4：这一轮用工具开出来的生成任务（图片/视频，可能有 4 条）
+        tasks?: { id: string; kind: string; ratio?: string; size?: string; duration?: number; model?: string; modelLabel?: string }[]
+      }
     | null
   // 这一轮带的附件（只留名字、字数与来源）：原文在服务端，聊天记录里不重复存
   files?: ChatFile[]
