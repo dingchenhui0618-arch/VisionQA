@@ -4238,3 +4238,58 @@
     border-color var(--dur-1) var(--ease-out),
     filter var(--dur-1) var(--ease-out);
 }
+
+/* P0-4：对话框里的生成任务小卡片（一行一条，不抢正文） */
+.agx-msg-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.agx-msg-task {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-2xs);
+  color: var(--ink);
+}
+
+.agx-msg-task em {
+  font-style: normal;
+  color: var(--faint);
+  margin-left: var(--space-1);
+}
+
+/* P0-4：助手问参数时给一排可点的比例/尺寸胶囊（点了就当成一条消息发出去） */
+.agx-msg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-1);
+}
+
+.agx-msg-chip {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+
+.agx-msg-chip:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.agx-msg-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

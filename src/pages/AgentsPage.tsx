@@ -81,15 +81,10 @@ import { renderMarkdown } from '../lib/markdown'
 import '../styles/agents.css'
 import type { ToastFn } from '../domain/toast'
 
-// 创作方式：一个输入框，三种去向。对话交给对话预设，图片 / 视频走服务端生成通道。
-// 工作流不当第四个页签（r257）：它是要摆节点、要跑起来才有意义的画布，摊成一张清单只是把另一页
-// 搬过来（用户：「别硬塞进去」）。这里只留一个入口，写清手上有几条、是不是在帮这条作品。
+// P0-4（r394）：一个输入框、一条通道——图片 / 视频页签删掉了，出图出视频由模型在对话里按工具调用完成
+// （比例/尺寸由模型先问、用户点胶囊）。MODE 列表只剩对话一项，其余入口不再并存。
 type ComposerMode = 'chat' | MediaKind
-const COMPOSER_MODES: { id: ComposerMode; label: string }[] = [
-  { id: 'chat', label: '对话' },
-  { id: 'image', label: '图片' },
-  { id: 'video', label: '视频' },
-]
+const COMPOSER_MODES: { id: ComposerMode; label: string }[] = [{ id: 'chat', label: '对话' }]
 
 type ChatMessage = {
   id: string
@@ -100,6 +95,8 @@ type ChatMessage = {
   tools?: AgentToolsResult
   // 结构化草稿：有它才显示三个出口（存为模板 / 送到工作流 / 写进作品）
   draft?: AgentDraft | null
+  // P0-4：这一轮对话里由工具开出来的生成任务（界面在气泡下方画小卡片）
+  tasks?: { id: string; kind: string; ratio?: string; size?: string; duration?: number; model?: string; modelLabel?: string }[]
   at: number
 }
 
@@ -2731,6 +2728,34 @@ export function AgentsPage({
                       onCancelPicker={() => cancelDraftPicker(message.id)}
                       onOpenProject={onOpenProject}
                     />
+                  ) : null}
+                  {message.role === 'agent' && !(Array.isArray(message.tasks) && message.tasks.length) && /比例|尺寸|竖版|横版|方图/.test(message.content) ? (
+                    <div className="agx-msg-chips" role="group" aria-label="选择比例或尺寸">
+                      {['1:1', '3:4', '4:3', '9:16', '16:9', '1:1.42', '1152x1536', '1536x1024'].map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className="agx-msg-chip"
+                          disabled={Boolean(pending)}
+                          onClick={() => void submit(value)}
+                        >
+                          {value}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {Array.isArray(message.tasks) && message.tasks.length ? (
+                    <div className="agx-msg-tasks">
+                      {message.tasks.map((task) => (
+                        <span key={task.id} className="agx-msg-task">
+                          {task.kind === 'video' ? '视频' : '图片'}
+                          {task.ratio ? ' · ' + task.ratio : ''}
+                          {task.size ? ' · ' + task.size : ''}
+                          {task.duration ? ' · ' + task.duration + 's' : ''}
+                          <em>{task.modelLabel || task.model || '生成中'}</em>
+                        </span>
+                      ))}
+                    </div>
                   ) : null}
                   <div className="agx-msg-meta">
                     <span>
