@@ -379,3 +379,51 @@
   color: rgba(255, 255, 255, 0.6);
   font-size: var(--text-2xs);
 }
+
+/* r406 首页：极淡的品牌光晕（Aurora 思路，纯 CSS 径向渐变，不做整屏彩色）。 */
+.vq-home-hero {
+  position: relative;
+}
+
+.vq-home-hero::before {
+  content: '';
+  position: absolute;
+  inset: -24px -24px auto -24px;
+  height: 320px;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 80% at 18% 0%, rgba(var(--accent-rgb), 0.10), rgba(var(--accent-rgb), 0) 70%),
+    radial-gradient(50% 70% at 78% 6%, rgba(var(--accent-2-rgb), 0.08), rgba(var(--accent-2-rgb), 0) 72%);
+}
+
+.vq-home-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* KPI 数字用渐变文字（只在数字上，标题与正文仍是墨色） */
+.vq-home-kpi strong {
+  background: var(--accent-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* r406：KPI 卡从 div 换成 SpotlightCard 后，内层要保留原来的排版；数据看板那格整块可点。 */
+.spotlight-card.vq-home-kpi {
+  padding: var(--space-3) var(--space-4);
+  display: grid;
+  gap: 2px;
+}
+
+.vq-home-kpi-link {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}

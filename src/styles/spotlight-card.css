@@ -1,0 +1,38 @@
+
+/* React Bits SpotlightCard（改写版）：白底卡片上的光标光斑 + 描边辉光。 */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+
+.spotlight-card--dark {
+  background: var(--ink);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.spotlight-card__light,
+.spotlight-card__edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.spotlight-card__edge {
+  opacity: 0.55;
+  mix-blend-mode: plus-lighter;
+}
+
+.spotlight-card__body {
+  position: relative;
+  z-index: 1;
+}
+
+/* 数字滚动：等宽数字，避免滚动时宽度抖动 */
+.vq-countup {
+  font-variant-numeric: tabular-nums;
+}

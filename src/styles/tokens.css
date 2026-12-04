@@ -50,6 +50,14 @@
   --line-strong: rgba(17, 17, 17, 0.2);
   --line-faint: rgba(17, 17, 17, 0.06);
 
+  /* r406：品牌强调色（用户反馈「纯黑白不够高级」）。
+     只用在三处：数字/标题的渐变文字、卡片光标光斑、hero 极淡光晕；不做整屏渐变。 */
+  --accent: #5b5bd6;
+  --accent-2: #129fa8;
+  --accent-rgb: 91, 91, 214;
+  --accent-2-rgb: 18, 159, 168;
+  --accent-gradient: linear-gradient(112deg, #111111 0%, var(--accent) 58%, var(--accent-2) 100%);
+
   /* 语义色：只用于评审结论，不做装饰 */
   --pass: #176b43;
   --warn: #8a5b08;

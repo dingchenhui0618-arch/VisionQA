@@ -9,6 +9,8 @@ import { getInsightOverview, type InsightOverview } from '../api/insights'
 import { listProjects } from '../api/projects'
 import { CaseReel } from '../components/CaseReel'
 import { TextType } from '../components/TextType'
+import { SpotlightCard } from '../components/SpotlightCard'
+import { CountUp } from '../components/CountUp'
 import '../styles/home.css'
 
 interface TemplateRow { id?: string; title?: string; name?: string; cover?: string; coverUrl?: string; platform?: string; kind?: string }
@@ -91,14 +93,25 @@ export function HomePage({ userName, onNavigate, onToast }: { userName: string; 
           <div className="vq-home-fact"><span>接通平台</span><strong>{totals.accounts || '—'}</strong></div>
         </div>
         <div className="vq-home-kpis">
-          <div className="vq-home-kpi"><span>总播放</span><strong>{totals.plays === null ? '—' : totals.plays.toLocaleString('zh-CN')}</strong></div>
-          <div className="vq-home-kpi"><span>总互动</span><strong>{totals.interactions === null ? '—' : totals.interactions.toLocaleString('zh-CN')}</strong></div>
-          <div className="vq-home-kpi"><span>粉丝合计</span><strong>{totals.followers === null ? '—' : totals.followers.toLocaleString('zh-CN')}</strong></div>
-          <button type="button" className="vq-home-kpi is-action" onClick={() => onNavigate('metrics')}>
-            <span>数据看板</span>
-            <strong>{totals.posts} 条作品</strong>
-            <ArrowUpRight size={14} aria-hidden="true" />
-          </button>
+          <SpotlightCard className="vq-home-kpi" intensity={0.16}>
+            <span>总播放</span>
+            <strong>{totals.plays === null ? '—' : <CountUp end={totals.plays} />}</strong>
+          </SpotlightCard>
+          <SpotlightCard className="vq-home-kpi" intensity={0.16}>
+            <span>总互动</span>
+            <strong>{totals.interactions === null ? '—' : <CountUp end={totals.interactions} />}</strong>
+          </SpotlightCard>
+          <SpotlightCard className="vq-home-kpi" intensity={0.16}>
+            <span>粉丝合计</span>
+            <strong>{totals.followers === null ? '—' : <CountUp end={totals.followers} />}</strong>
+          </SpotlightCard>
+          <SpotlightCard className="vq-home-kpi is-action" intensity={0.16}>
+            <button type="button" className="vq-home-kpi-link" onClick={() => onNavigate('metrics')}>
+              <span>数据看板</span>
+              <strong><CountUp end={totals.posts} /> 条作品</strong>
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </button>
+          </SpotlightCard>
         </div>
       </section>
 
