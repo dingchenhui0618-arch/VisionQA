@@ -34,7 +34,8 @@ export const IMAGE_SIZES = {
  * 上游不认就失败全额退回，并在卡片上说清上游到底收哪几档。
  */
 export function sizeFromRatio(ratio, longSide = 1536) {
-  const matched = /^(\d{1,2}):(\d{1,2})$/.exec(String(ratio || '').trim())
+  // arch/r392：支持小数比（1:1.42 这种票面比例），不再只认整数
+  const matched = /^(\d{1,2}(?:\.\d{1,2})?):(\d{1,2}(?:\.\d{1,2})?)$/.exec(String(ratio || '').trim())
   if (!matched) return ''
   const a = Number(matched[1])
   const b = Number(matched[2])
@@ -68,12 +69,15 @@ export function halfWidthDigits(value) {
 }
 
 export function normalizeRatio(value) {
-  const matched = /^([0-9０-９]{1,2})\s*[:：∶]\s*([0-9０-９]{1,2})$/.exec(String(value || '').trim())
+  // arch/r392：比例放开到任意 a:b，含 1:1.42 这类小数比（旧版只认整数，于是被悄悄落成 1:1）
+  const matched = /^([0-9０-９]{1,2}(?:\.\d{1,2})?)\s*[:：∶]\s*([0-9０-９]{1,2}(?:\.\d{1,2})?)$/.exec(String(value || '').trim())
   if (!matched) return ''
   const a = Number(halfWidthDigits(matched[1]))
   const b = Number(halfWidthDigits(matched[2]))
   if (!a || !b || a > 64 || b > 64) return ''
-  return a + ':' + b
+  // 去掉小数尾部的 0：1.40 → 1.4，整数仍写整数
+  const tidy = (n) => String(Number(n.toFixed(2)))
+  return tidy(a) + ':' + tidy(b)
 }
 
 /**
@@ -92,8 +96,7 @@ export const VIDEO_DURATIONS = [4, 8]
 // 顺序就是界面上的默认值：720p 在前（与这轮之前的默认一致），480p 留给想省额度的场景
 export const VIDEO_RESOLUTIONS = ['720p', '480p']
 
-// 一个请求里参考素材的总个数上限：比单个模型的上限宽一点，兜住离谱输入。
-export const ASSET_REF_CAP = 12
+// arch/r392：旧的全局上限 12 已合并到下方「按上游规格」的那一条，这里只留一句说明。
 
 // 多模态参考的上限来自 SeeAPI 自己的模型规格（无限画布 generation_seedance.py 的
 // CGCM_NEW_VIDEO_MODEL_SPECS：seedance-2.0 系 image_limit=9 / video_limit=3），不是我们拍的。
@@ -114,9 +117,17 @@ const VIDEO_MODES = [
   },
 ]
 
+// 一个请求里参考素材的总个数上限：图片按上游 edits 的限制（一条请求最多 16 张图），
+// 视频按 seedance 自己的规格（见下），这里只做「离谱输入」的兜底，不再提前拦用户。
+export const ASSET_REF_CAP = 16
+/** 图片参考图上限：上游 images/edits 一条请求最多 16 张图 */
+export const IMAGE_REF_MAX = 16
+
 const IMAGE_MODES = [
   { id: 'text', label: '文生图', minRefs: 0, maxRefs: 0, imageRefs: 0, videoRefs: 0, hint: '只按提示词画' },
   { id: 'reference', label: '参考图', minRefs: 1, maxRefs: 1, imageRefs: 1, videoRefs: 0, hint: '带一张参考图，按它的主体与风格重画' },
+  // arch/r392：多参考（上限取上游 16 张），用户说的「不要限制参考图上限」落在这里
+  { id: 'multi', label: '多参考', minRefs: 2, maxRefs: IMAGE_REF_MAX, imageRefs: IMAGE_REF_MAX, videoRefs: 0, hint: '可一次带最多 ' + IMAGE_REF_MAX + ' 张参考图，按主体/风格/构图分别引用' },
 ]
 
 // ── 显示模型 ↔ 通道 ───────────────────────────────────────────────────────
@@ -321,18 +332,24 @@ export function resolveSelection(input = {}) {
 
   if (kind === 'image') {
     // 只有 locked 的值才越过白名单：界面下拉传的就是表里的档位，走到白名单外说明是拼错了。
-    const wantSize = locked.size ? normalizeSize(input.size) || normalizeSize(locked.size) : ''
+    const wantSize = (locked.size ? normalizeSize(input.size) : '') || normalizeSize(input.size) || normalizeSize(locked.size)
+    const rawRatio = String(input.ratio || locked.ratio || '').trim()
     const wantRatio = normalizeRatio(input.ratio) || normalizeRatio(locked.ratio)
+    // 用户明明写了比例却解析不出来：明确报错，不许静默落回 1:1（r391 会话里那次「1:1.42 变 1:1」的教训）
+    if (rawRatio && !wantRatio) throw invalid('这个比例看不懂：' + rawRatio + '（写成 a:b，例如 1:1.42、3:4、16:9）', 'MEDIA_RATIO')
     const ratio = wantRatio || '1:1'
     let size = ''
     if (wantSize) {
+      // 用户直接写像素尺寸：原样提交（上游不认就失败全额退回），不再被比例白名单顶掉
       size = wantSize
       lockedOut.size = true
     } else if (spec.ratios.includes(ratio)) {
       size = IMAGE_SIZES[ratio]
-    } else if (locked.ratio && wantRatio) {
-      // 表里没有这档比例，但用户写死了：按比例算一个尺寸交上去（长边与 1024x1536 同档）
-      size = sizeFromRatio(ratio)
+    } else if (wantRatio) {
+      // arch/r392：任意可解析比例（含 1:1.42）按长边 1536 算尺寸并原样提交，不再静默落回 1:1
+      const computed = sizeFromRatio(ratio)
+      if (!computed) throw invalid('这个比例算不出尺寸：' + ratio + '（写成 a:b，例如 1:1.42 或 3:4）', 'MEDIA_RATIO')
+      size = computed
       lockedOut.ratio = true
     }
     if (!size) throw invalid('比例只能是 ' + spec.ratios.join('、'), 'MEDIA_RATIO')

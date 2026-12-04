@@ -369,7 +369,8 @@ test('非法参数 400：缺提示词、坏比例、坏时长、坏分辨率、�
   const before = credits.balanceOf(failUser.id)
   const cases = [
     { kind: 'image', prompt: '' },
-    { kind: 'image', prompt: '猫', ratio: '4:3' },
+    // arch/r392：比例放开后 4:3 是合法的（按长边算尺寸）；这里换成真正解析不出的写法
+    { kind: 'image', prompt: '猫', ratio: '横的' },
     { kind: 'video', prompt: '海', duration: 5 },
     { kind: 'video', prompt: '海', resolution: '1080p' },
     { kind: 'audio', prompt: '海' },

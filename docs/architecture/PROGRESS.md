@@ -55,3 +55,13 @@
 - 新增守卫 `test/format-ssot.test.mjs` 3 条：只许定义一次、API 层不许导出展示格式化、反证（含「注释里的定义不算」）。
 - 顺带发现并修掉：`api/agents.ts` 的 `formatClock(iso)` 与新的 `formatClock(seconds)` **同名不同义**——这类撞名正是「多套实现」的来源，改成 `formatIsoClock` 并在页面上换掉调用。
 - 全量 **2405 / 2405** 绿；`tsc -b` 0；构建通过。
+
+## R6 · 快捷创作：比例与参考图放开（P0-4 第一切片）
+
+- 真实会话证据：管理员 12-03 对话里被拒「不能直接生成图片文件」，同晚媒体面板出图正常；`1:1.42` 被静默改成 `1:1`。
+- 上游探针（生产、真调一次文本）：`deepseek-flash` **支持 tool_calls** → 路线 A（原生工具调用）可行。
+- 改动：
+  - `normalizeRatio` 支持小数比与全角；`sizeFromRatio` 支持小数比（长边 1536、按 8 对齐）；
+  - `resolveSelection`：任意可解析比例都算尺寸并按「写死」提交；显式像素尺寸优先；**解析不出的比例明确 400**，不再静默 1:1；
+  - 参考图：图片多参考模式 2–16 张（`IMAGE_REF_MAX=16`），`ASSET_REF_CAP` 12 → 16（按上游 specs）；
+- 测试：`test/media-ratio-open.test.mjs` **6 条**；全量 **2411 / 2411** 绿。
