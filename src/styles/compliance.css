@@ -320,3 +320,31 @@
   font-size: var(--text-2xs);
   color: var(--faint);
 }
+
+/* r441：合规评审页的选中胶囊改成品牌淡底 + 品牌色文字（原来选中是纯黑块），
+   输入框聚焦用品牌色描边；页面里唯一的强调色只落在「你选了什么」。 */
+.vq-compliance .vq-compliance-chip.is-on {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.10);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+.vq-compliance .vq-compliance-chip:hover:not(.is-on) {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.vq-compliance input:focus-visible,
+.vq-compliance textarea:focus-visible,
+.vq-compliance select:focus-visible {
+  outline: none;
+  border-color: rgba(var(--accent-rgb), 0.5);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.10);
+}
+
+/* 提交按钮用品牌渐变（这是这一页唯一的高饱和控件） */
+.vq-compliance .vq-button--primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+}
