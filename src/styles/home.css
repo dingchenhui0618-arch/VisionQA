@@ -682,3 +682,35 @@
 .vq-home-works li {
   padding: 0;
 }
+
+/* r432：首屏区块之间原本是 space-8（48px），hero → 工具网格 → 案例成片 三段看着像断档。
+   收到 32px；同一区块内部的 section-head 与内容之间再收到 16。 */
+.vq-home {
+  gap: var(--space-6);
+}
+
+.vq-home-section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* 我的资产：空状态从纯文字换成一张有图形的引导卡（不造假数据，只给视觉锚点） */
+.vq-home-empty--asset {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.vq-home-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.10);
+  color: var(--accent);
+}

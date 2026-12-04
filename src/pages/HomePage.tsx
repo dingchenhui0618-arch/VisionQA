@@ -194,7 +194,8 @@ export function HomePage({ userName, onNavigate, onToast }: { userName: string; 
           </div>
           <div className="vq-home-col">
             <div className="vq-home-section-head"><h2><Boxes size={16} aria-hidden="true" />我的资产</h2></div>
-            <div className="vq-home-empty">
+            <div className="vq-home-empty vq-home-empty--asset">
+              <span className="vq-home-empty-icon"><Boxes size={16} aria-hidden="true" /></span>
               <p>商品图与数字人建好之后，出片时可以直接引用，不用每次重传。</p>
               <div className="vq-home-empty-actions">
                 <button type="button" className="vq-button vq-button--primary vq-button--sm" onClick={() => onNavigate('assets')}>去建资产</button>
