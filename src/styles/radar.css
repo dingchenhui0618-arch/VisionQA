@@ -1048,3 +1048,40 @@
   object-fit: cover;
   display: block;
 }
+
+/* r434：爆款雷达的检索引擎行做成一张卡（原来是裸露控件排一行），历史胶囊改为品牌淡底，
+   分档：卡片表面 → 控件表面 → 胶囊；只加层次，不改控件尺寸。 */
+.radar-toolbar {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-card);
+}
+
+.radar-toolbar:focus-within {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.09), var(--shadow-card);
+}
+
+.radar-history {
+  background: var(--surface-raised);
+  border: 1px solid var(--line-faint);
+  border-radius: var(--radius-md);
+}
+
+.radar-history .radar-history-main {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.radar-history .radar-history-main:hover {
+  border-color: rgba(var(--accent-rgb), 0.4);
+  background: rgba(var(--accent-rgb), 0.06);
+}
+
+/* 库里的原片：每行加一层极淡的 hover 底，扫读时眼睛有落点 */
+.radar-taken li:hover {
+  background: rgba(17, 17, 17, 0.025);
+  border-radius: var(--radius-sm);
+}
