@@ -9,6 +9,13 @@
 #
 # 脚本自己是从临时目录跑的：替换 scripts/ 时不会把自己删掉。
 set -euo pipefail
+# 磁盘守卫（2026-12-04 踩过：/tmp 的发布包 + 历史快照把 40G 盘写满，服务重启循环）
+free_kb=$(df --output=avail / | tail -1 | tr -d " ")
+if [ "${free_kb:-0}" -lt 2097152 ]; then
+  echo "磁盘剩余不足 2G（当前 ${free_kb}KB），先清理再发布" >&2
+  exit 1
+fi
+
 
 APP_DIR="${APP_DIR:-/opt/visionqa}"
 BUNDLE="${1:?用法: deploy.sh <发布包.tgz> [标签]}"
@@ -84,3 +91,11 @@ fi
 cat /tmp/vq-health.json
 echo
 echo "入口：$(ls dist/assets | grep -E '^index-.*\.js$' | head -1)"
+
+# vq-prune：发布成功后只留最近 3 个快照，并删掉 /tmp 里的上传包
+prune_releases() {
+  ls -t "$APP_DIR/releases" 2>/dev/null | tail -n +4 | sed "s#^#$APP_DIR/releases/#" | xargs -r rm -rf
+  rm -f /tmp/vqdeploy*.tgz 2>/dev/null || true
+  df -h / | tail -1
+}
+prune_releases || true

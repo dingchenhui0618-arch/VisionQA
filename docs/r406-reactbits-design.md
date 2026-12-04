@@ -35,3 +35,23 @@
 - Tilted Card / Magic Bento：作品与模板卡片的三维倾角与网格排布；
 - Dock：底部工具条（快捷创作/画布/工作流）；
 - Threads / Beams：登录页背景（WebGL，需评估包体与帧率）。
+
+## r414–r416（2026-12-04）：卡片倾角、页头品牌短线、磁盘写满事故
+
+### 做了什么
+
+| 版本 | 内容 |
+| --- | --- |
+| 0.9.378 | **作品卡 / 模板卡轻微三维倾角**（React Bits Tilted Card 思路）：事件挂在网格容器上，只改指针命中的那张卡的 transform，不包一层 DOM、不改卡片标签；`prefers-reduced-motion` 与粗指针设备直接不启用 |
+| 0.9.379 | 全站页头 `kicker` 前加 18×2 品牌渐变短线（全局唯一一处彩色装饰），深色 hero 内不重复 |
+
+### 一次真实事故：磁盘写满导致服务重启循环
+
+- 现象：`visionqa` 反复 restart（restart counter 42），`/api/health` 不通，日志 `ENOSPC: no space left on device` + `disk I/O error`；
+- 原因：40G 盘 100% 占满 —— `/tmp` 里堆着历史发布包（7.8G）、`/opt/visionqa/releases` 快照未清理（1.1G）、journal 未限制；
+- 处理：删 `/tmp` 发布包、只留最近 3 个快照、`journalctl --vacuum-size=200M` → 释放 8.5G（78%），重启后 `health=200`、线上 `site=200`；
+- 根治：`scripts/deploy.sh` 加两道保护 —— **发布前磁盘守卫**（剩余 <2G 直接拒绝）与 **发布后 `prune_releases`**（只留 3 个快照 + 删 /tmp 上传包 + 打印磁盘占用）。
+
+### 教训
+
+用全量 `tools.read` + 整文件写回改大文件会截断（读默认上限 2000 行）：改 `TemplateLibraryPage.tsx` 时丢了 358 行，`tsc` 报一串「div 没有闭合」。恢复方式是把文件 `git checkout` 回来，再用**带上下文的精确 `edit`** 改一处。以后改超过 2000 行的页面，只用精确 edit。
