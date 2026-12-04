@@ -549,3 +549,87 @@
 .vq-home-hero .spotlight-card.vq-home-kpi strong {
   -webkit-text-fill-color: #ffffff;
 }
+
+/* r425：常用工具 Bento 网格。4/8 栅格：gap 16；卡片内容按 icon / 标题 / 描述 / 箭头四层。 */
+.vq-home-bento {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.spotlight-card.vq-home-bento-card {
+  padding: 0;
+}
+
+.spotlight-card.vq-home-bento-card.is-wide {
+  grid-column: span 2;
+}
+
+.vq-home-bento-link {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    'icon title go'
+    'icon desc desc';
+  gap: var(--space-1) var(--space-3);
+  align-items: start;
+  width: 100%;
+  padding: var(--space-4);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.vq-home-bento-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: rgba(var(--accent-rgb), 0.10);
+  color: var(--accent);
+}
+
+.vq-home-bento-link strong {
+  grid-area: title;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+
+.vq-home-bento-desc {
+  grid-area: desc;
+  font-size: var(--text-2xs);
+  line-height: 1.55;
+  color: var(--faint);
+}
+
+.vq-home-bento-go {
+  grid-area: go;
+  color: var(--faint);
+}
+
+.vq-home-bento-link:hover .vq-home-bento-go {
+  color: var(--accent);
+}
+
+@media (max-width: 1080px) {
+  .vq-home-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .spotlight-card.vq-home-bento-card.is-wide {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 560px) {
+  .vq-home-bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spotlight-card.vq-home-bento-card.is-wide {
+    grid-column: span 1;
+  }
+}

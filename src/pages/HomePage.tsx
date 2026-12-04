@@ -1,6 +1,6 @@
 // 工作台首页（r384 重排）：① 欢迎 + 总览 + 产出数据 ② 模板参考（可直接复刻） ③ 我的作品 / 我的资产。
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, Boxes, LayoutTemplate, RefreshCw, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Boxes, Clapperboard, Infinity as InfinityIcon, LayoutTemplate, Radar, RefreshCw, ShieldCheck, Sparkles, Wand2 } from 'lucide-react'
 import PageHead from '../components/PageHead'
 import type { Page } from '../domain/types'
 import type { ToastFn } from '../domain/toast'
@@ -112,6 +112,38 @@ export function HomePage({ userName, onNavigate, onToast }: { userName: string; 
               <ArrowUpRight size={14} aria-hidden="true" />
             </button>
           </SpotlightCard>
+        </div>
+      </section>
+
+      {/* r425：常用工具做成 Bento 网格（React Bits 的 Bento 思路）：
+          每个入口一张卡，第一格跨两列；卡片沿用 SpotlightCard 的跟随光斑。 */}
+      <section className="vq-home-section vq-home-in" aria-labelledby="vq-home-tools-title">
+        <div className="vq-home-section-head">
+          <h2 id="vq-home-tools-title"><Wand2 size={16} aria-hidden="true" />常用工具</h2>
+          <span className="vq-home-section-note">做一条片子的完整路径，都在这里</span>
+        </div>
+        <div className="vq-home-bento">
+          {[
+            { page: 'agents' as Page, icon: Wand2, title: '快捷创作', desc: '一句话出图出视频，比例和参考图直接说', wide: true },
+            { page: 'board' as Page, icon: InfinityIcon, title: '无限画布', desc: '素材随便摆，出片就地发生' },
+            { page: 'radar' as Page, icon: Radar, title: '爆款雷达', desc: '先看别人怎么火，再挑一条复刻' },
+            { page: 'templates' as Page, icon: LayoutTemplate, title: '模板库', desc: '脚本与分镜都在，直接开成作品' },
+            { page: 'compliance' as Page, icon: ShieldCheck, title: '合规评审', desc: '上线前把风险点过一遍' },
+            { page: 'metrics' as Page, icon: Clapperboard, title: '数据看板', desc: '播放、互动、粉丝按天回看' },
+          ].map((item) => (
+            <SpotlightCard
+              key={item.page}
+              className={'vq-home-bento-card' + (item.wide ? ' is-wide' : '')}
+              intensity={0.16}
+            >
+              <button type="button" className="vq-home-bento-link" onClick={() => onNavigate(item.page)}>
+                <span className="vq-home-bento-icon"><item.icon size={16} aria-hidden="true" /></span>
+                <strong>{item.title}</strong>
+                <span className="vq-home-bento-desc">{item.desc}</span>
+                <ArrowUpRight size={14} className="vq-home-bento-go" aria-hidden="true" />
+              </button>
+            </SpotlightCard>
+          ))}
         </div>
       </section>
 
