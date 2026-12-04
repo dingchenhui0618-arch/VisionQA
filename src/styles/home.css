@@ -476,3 +476,51 @@
     radial-gradient(58% 76% at 16% -4%, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0) 68%),
     radial-gradient(46% 64% at 82% 2%, rgba(var(--accent-2-rgb), 0.12), rgba(var(--accent-2-rgb), 0) 70%);
 }
+
+/* r410：hero 做成深色面板（Aurora 光晕 + 白字 + 深色 KPI 卡），替掉「纯白一片」的观感。
+   只改这一块；其余页面保持浅色，形成一深一浅的层次。 */
+.vq-home-hero {
+  padding: var(--space-6);
+  border-radius: var(--radius-md);
+  background: #0e0e12;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.vq-home-hero .vq-head-title,
+.vq-home-hero .vq-head-kicker,
+.vq-home-hero .vq-home-fact strong,
+.vq-home-hero .vq-home-kpi strong {
+  color: #ffffff;
+}
+
+.vq-home-hero .vq-head-desc,
+.vq-home-hero .vq-home-fact span,
+.vq-home-hero .vq-home-kpi span {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.vq-home-hero .vq-button {
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.vq-home-hero .vq-home-facts {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* 深底下的 KPI 卡：半透明白 + 白字，与浅色页的卡片区分 */
+.vq-home-hero .spotlight-card.vq-home-kpi {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.vq-home-hero::before {
+  inset: 0;
+  height: auto;
+  background:
+    radial-gradient(56% 66% at 12% 0%, rgba(var(--accent-rgb), 0.42), rgba(var(--accent-rgb), 0) 70%),
+    radial-gradient(46% 58% at 92% 100%, rgba(var(--accent-2-rgb), 0.32), rgba(var(--accent-2-rgb), 0) 72%);
+}
