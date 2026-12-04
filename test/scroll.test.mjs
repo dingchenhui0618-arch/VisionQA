@@ -62,14 +62,15 @@ test('错误边界按「页」隔离：地址里的抽屉与参数变化不再�
 
 test('每种页面根节点都走同一段淡入；窄屏与「减少动态效果」下关掉', () => {
   const tokens = read('src', 'styles', 'tokens.css')
-  for (const selector of ['.page', '.vq-content > .vq-page', '.vq-content > .runs-page', '.vq-content > .review-page', '.vq-content > .admin-page']) {
+  // r390：视觉评审页已下线，根节点名单里没有 .review-page 了
+  for (const selector of ['.page', '.vq-content > .vq-page', '.vq-content > .runs-page', '.vq-content > .admin-page']) {
     assert.ok(tokens.includes(selector), '淡入规则少了 ' + selector)
   }
   assert.match(tokens, /@keyframes vq-page-in/)
   assert.match(tokens, /prefers-reduced-motion: reduce/)
-  // tokens.css 的 reduce 分支里五种根节点都要关掉
+  // tokens.css 的 reduce 分支里剩下的根节点都要关掉
   const reduce = tokens.slice(tokens.indexOf('prefers-reduced-motion: reduce'))
-  for (const selector of ['.vq-content > .vq-page', '.vq-content > .runs-page', '.vq-content > .review-page', '.vq-content > .admin-page']) {
+  for (const selector of ['.vq-content > .vq-page', '.vq-content > .runs-page', '.vq-content > .admin-page']) {
     assert.ok(reduce.includes(selector), '减少动态效果时没有关掉 ' + selector)
   }
 })

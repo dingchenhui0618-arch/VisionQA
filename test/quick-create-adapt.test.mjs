@@ -61,10 +61,12 @@ test('390 上四颗参数排成两列等宽：不再「能挤几颗算几颗」'
 })
 
 test('最近生成的短标签内部不断行：数字与单位之间是不断行空格', () => {
-  // formatBytes / shortTimeOf 都改用 U+00A0；写成 '\u00A0' 由 TS 负责转义
-  assert.match(page, /const gap = '\\u00A0'/)
-  assert.match(page, /return bytes \+ gap \+ 'B'/)
+  // arch/R5：formatBytes 搬到 src/lib/format.ts，页面这边用 nbsp 选项表达同样的「数字与单位不许断行」
+  assert.match(page, /formatBytes\([^)]*nbsp:\s*true/)
   assert.match(page, /pad\(date\.getDate\(\)\) \+ '\\u00A0' \+ pad\(date\.getHours\(\)\)/)
+  // 权威实现里确实用不换行空格来拼单位
+  const lib = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'format.ts'), 'utf8')
+  assert.match(lib, /options\.nbsp \? '\\u00A0' : ' '/)
 })
 
 test('最近生成的时间与参数分两行，「1:1 · 224 B」不会再被拆开', () => {

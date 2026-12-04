@@ -156,12 +156,12 @@ function hotzoneProblems(css) {
     }
   }
 
+  // r390：工作台页下线后，只剩模板库卡片这一个宿主
   const anchors = [
-    ['src/styles/overview.css', /\.ov-cap$/, '工作台能力卡'],
     ['src/App.css', /\.template-card$/, '模板库卡片'],
   ]
   for (const [file, pattern, label] of anchors) {
-    const hit = bodiesFor(css[file === 'src/App.css' ? 'app' : 'overview'], pattern)
+    const hit = bodiesFor(css.app, pattern)
     if (!hit.length) problems.push(label + '：没找到 ' + file + ' 里的那条规则')
     else if (!hit.some((body) => /position:\s*relative/.test(body))) {
       problems.push(label + '不是 position: relative，::after 找不到参照物')
@@ -177,7 +177,6 @@ function read(rel) {
 function cssBundle() {
   return {
     motion: read('src/styles/motion.css'),
-    overview: read('src/styles/overview.css'),
     app: read('src/App.css'),
   }
 }
@@ -188,10 +187,10 @@ test('会抬起的卡片都有真入口：键盘能到、点卡上任何地方�
   assert.deepEqual(problems, [])
 
   // 防扫描走空：卡片与热区都得真的存在，否则上面那句「没有问题」什么也没证明
-  assert.ok(cards >= 4, '只扫到 ' + cards + ' 张非原生抬起的卡片，扫描可能走空了')
-  assert.ok(hotzones >= 4, '只扫到 ' + hotzones + ' 个 .vq-card-open，扫描可能走空了')
+  // r390：工作台页下线后只剩模板库与作品页的卡片，门槛从 4 降到 2
+  assert.ok(cards >= 2, '只扫到 ' + cards + ' 张非原生抬起的卡片，扫描可能走空了')
+  assert.ok(hotzones >= 2, '只扫到 ' + hotzones + ' 个 .vq-card-open，扫描可能走空了')
   assert.ok(map.has('src/pages/TemplateLibraryPage.tsx'))
-  assert.ok(map.has('src/pages/OverviewPage.tsx'))
 })
 
 /** 抬起是「能点」的承诺，不能点的卡片就不该抬：后台那张是只读预览，
@@ -202,9 +201,7 @@ function noLiftProblems(map) {
   if (!admin.length) problems.push('读不到 src/pages/admin/PromosCard.tsx')
   else if (admin.includes('vq-lift')) problems.push('后台运营位预览卡不可点，不该有悬停抬起')
 
-  const overview = map.get('src/pages/OverviewPage.tsx') || ''
-  const lifts = (overview.match(/ov-cap vq-lift/g) || []).length
-  if (lifts !== 3) problems.push('工作台会抬起的能力卡是 ' + lifts + ' 张，应当只有 3 张（第四张有两个去处）')
+  // r390：工作台页（OverviewPage）已下线，这里不再检查它的能力卡抬起；后台预览卡那条继续保留
   return problems
 }
 
@@ -217,12 +214,12 @@ test('热区的三条 CSS 前提（铺满、按下不位移、按钮不许自己
 })
 
 test('反证：上面三条断言各自都能真的变红', () => {
-  // 1) 拿掉一张能力卡的热区类名：数量对不上
+  // 1) 拿掉模板库卡片的热区类名：数量对不上
   {
     const map = sources()
-    const file = 'src/pages/OverviewPage.tsx'
+    const file = 'src/pages/TemplateLibraryPage.tsx'
     const source = map.get(file)
-    map.set(file, source.replace("className=\"ov-cap-action vq-card-open\" onClick={() => onNavigate('assets')}", "className=\"ov-cap-action\""))
+    map.set(file, source.split('vq-card-open').join('vq-card-noopen'))
     assert.notDeepEqual(liftProblems(map).problems, [])
   }
 
@@ -247,11 +244,11 @@ test('反证：上面三条断言各自都能真的变红', () => {
     assert.ok(hotzoneProblems(css).some((p) => p.includes('热区只剩按钮那么大')))
   }
 
-  // 5) 宿主卡片不是定位上下文：::after 找不到参照物
+  // 5) 宿主卡片的规则整个消失：锚点检查要能报「没找到」
   {
     const css = cssBundle()
-    css.overview = css.overview.replace('.ov-cap {\n  position: relative;', '.ov-cap {')
-    assert.ok(hotzoneProblems(css).some((p) => p.includes('工作台能力卡不是 position: relative')))
+    css.app = css.app.replace('.template-card {', '.template-card-renamed {')
+    assert.ok(hotzoneProblems(css).some((p) => p.includes('没找到')))
   }
 
   // 6) 后台预览卡又被挂上抬起
@@ -262,11 +259,5 @@ test('反证：上面三条断言各自都能真的变红', () => {
     assert.notDeepEqual(noLiftProblems(map), [])
   }
 
-  // 7) 工作台第 4 张（两个去处）又被挂上抬起
-  {
-    const map = sources()
-    const file = 'src/pages/OverviewPage.tsx'
-    map.set(file, map.get(file).replace('<article className="ov-cap">', '<article className="ov-cap vq-lift">'))
-    assert.notDeepEqual(noLiftProblems(map), [])
-  }
+  // 7) r390：工作台页下线，「第 4 张卡有两个去处」这条反证随之删除
 })

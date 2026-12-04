@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { formatBytes, formatClipSeconds, formatIsoClock } from '../lib/format'
 import type { ChangeEvent } from 'react'
 import {
   AlertCircle,
@@ -32,7 +33,6 @@ import {
   chatWithAgent,
   clearAgentHistory,
   deleteAgent,
-  formatClock,
   formatRelative,
   clearPendingAgentProject,
   clearPendingSelectAgent,
@@ -81,15 +81,10 @@ import { renderMarkdown } from '../lib/markdown'
 import '../styles/agents.css'
 import type { ToastFn } from '../domain/toast'
 
-// 创作方式：一个输入框，三种去向。对话交给对话预设，图片 / 视频走服务端生成通道。
-// 工作流不当第四个页签（r257）：它是要摆节点、要跑起来才有意义的画布，摊成一张清单只是把另一页
-// 搬过来（用户：「别硬塞进去」）。这里只留一个入口，写清手上有几条、是不是在帮这条作品。
+// P0-4（r394）：一个输入框、一条通道——图片 / 视频页签删掉了，出图出视频由模型在对话里按工具调用完成
+// （比例/尺寸由模型先问、用户点胶囊）。MODE 列表只剩对话一项，其余入口不再并存。
 type ComposerMode = 'chat' | MediaKind
-const COMPOSER_MODES: { id: ComposerMode; label: string }[] = [
-  { id: 'chat', label: '对话' },
-  { id: 'image', label: '图片' },
-  { id: 'video', label: '视频' },
-]
+const COMPOSER_MODES: { id: ComposerMode; label: string }[] = [{ id: 'chat', label: '对话' }]
 
 type ChatMessage = {
   id: string
@@ -100,6 +95,8 @@ type ChatMessage = {
   tools?: AgentToolsResult
   // 结构化草稿：有它才显示三个出口（存为模板 / 送到工作流 / 写进作品）
   draft?: AgentDraft | null
+  // P0-4：这一轮对话里由工具开出来的生成任务（界面在气泡下方画小卡片）
+  tasks?: { id: string; kind: string; ratio?: string; size?: string; duration?: number; model?: string; modelLabel?: string }[]
   at: number
 }
 
@@ -491,13 +488,7 @@ function DraftCard({
 
 // r309：数字与单位之间用不断行空格。最近生成那一列只有 208px，普通空格会让「224 B」断成
 // 「224」+「B」两行（实测 1920 上就这么断的）——这些短标签内部永远不该断。
-function formatBytes(bytes: number) {
-  const gap = '\u00A0'
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0' + gap + 'B'
-  if (bytes < 1024) return bytes + gap + 'B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + gap + 'KB'
-  return (bytes / 1024 / 1024).toFixed(1) + gap + 'MB'
-}
+// arch/SSOT：字节与时长格式化统一走 src/lib/format.ts（这里只给「空值说 0 B」与不换行空格这两个站点口味）
 
 // 画质的三档值来自服务端白名单（low / medium / high），界面只负责翻成中文（r342）。
 const QUALITY_LABEL: Record<string, string> = { low: '快速', medium: '标准', high: '高清' }
@@ -513,7 +504,7 @@ function describeTask(task: MediaTask) {
   // 空串 = 这次没指定画质：不写「默认」，免得像是我们替他选了某一档
   if (task.kind === 'image' && task.quality) parts.push('画质 ' + (QUALITY_LABEL[task.quality] || task.quality))
   if (task.assets?.length) parts.push('参考 ' + task.assets.length)
-  if (task.status === 'succeeded' && task.file?.bytes) parts.push(formatBytes(task.file.bytes))
+  if (task.status === 'succeeded' && task.file?.bytes) parts.push(formatBytes(task.file.bytes, { empty: '0 B', nbsp: true }))
   return parts.join(' · ') || (task.kind === 'image' ? '图片' : '视频')
 }
 
@@ -575,19 +566,16 @@ function clockOf(ms: number) {
 
 const MEDIA_MAX_PROMPT = 1200
 
-function formatDuration(seconds: number | null | undefined) {
-  if (!seconds || !Number.isFinite(seconds)) return ''
-  return (Math.round(seconds * 10) / 10).toFixed(1) + 's'
-}
+// arch/SSOT：同上，改用 lib/format 的 formatClipSeconds
 
 // 一张参考素材下面那行小字：视频要说清「几秒、多大」，图片说明大小，别的都是废话。
 // 数字和单位之间用不换行空格粘住：390 宽这一行会被挤成两行，别让「KB」单独掉到下一行。
 function describeRef(asset: MediaAsset) {
   const parts: string[] = []
-  const duration = formatDuration(asset.duration)
+  const duration = formatClipSeconds(asset.duration)
   if (duration) parts.push(duration.replace(' ', '\u00a0'))
   if (asset.width && asset.height) parts.push(asset.width + '×' + asset.height)
-  parts.push(formatBytes(asset.bytes).replace(' ', '\u00a0'))
+  parts.push(formatBytes(asset.bytes, { empty: '0 B', nbsp: true }))
   return parts.join(' · ')
 }
 
@@ -777,7 +765,7 @@ function MediaComposer({
       }
       if (zoomTask?.id === item.id) setZoomTask(null)
       const freed = Math.max(0, Number(result?.freedBytes) || 0)
-      onToast?.(freed ? '已删掉这条生成记录，释放 ' + formatBytes(freed) : '已删掉这条生成记录')
+      onToast?.(freed ? '已删掉这条生成记录，释放 ' + formatBytes(freed, { empty: '0 B' }) : '已删掉这条生成记录')
     } catch (caught) {
       setRecentError(caught instanceof Error ? caught.message : '删掉这条失败')
     } finally {
@@ -1318,7 +1306,7 @@ function MediaComposer({
             <div className="agx-media-result-head">
               <span className="agx-chip agx-chip--pass">生成完成</span>
               <span className="agx-mono">
-                {(image ? '图片' : '视频') + ' · ' + formatBytes(task.file?.bytes ?? 0)}
+                {(image ? '图片' : '视频') + ' · ' + formatBytes(task.file?.bytes ?? 0, { empty: '0 B', nbsp: true })}
                 {task.assets.length ? ' · 参考 ' + task.assets.length : ''}
               </span>
             </div>
@@ -1692,7 +1680,7 @@ function MediaComposer({
           kind={zoomTask.kind === 'image' ? 'image' : 'video'}
           src={zoomTask.downloadUrl}
           alt={zoomTask.prompt}
-          head={(zoomTask.kind === 'image' ? '生成结果' : '生成的视频') + ' · ' + formatBytes(zoomTask.file?.bytes ?? 0)}
+          head={(zoomTask.kind === 'image' ? '生成结果' : '生成的视频') + ' · ' + formatBytes(zoomTask.file?.bytes ?? 0, { empty: '0 B', nbsp: true })}
           note={zoomTask.id === task?.id ? null : '来自「最近生成」'}
           caption={zoomTask.prompt}
           closeRef={lightboxCloseRef}
@@ -2741,9 +2729,37 @@ export function AgentsPage({
                       onOpenProject={onOpenProject}
                     />
                   ) : null}
+                  {message.role === 'agent' && !(Array.isArray(message.tasks) && message.tasks.length) && /比例|尺寸|竖版|横版|方图/.test(message.content) ? (
+                    <div className="agx-msg-chips" role="group" aria-label="选择比例或尺寸">
+                      {['1:1', '3:4', '4:3', '9:16', '16:9', '1:1.42', '1152x1536', '1536x1024'].map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className="agx-msg-chip"
+                          disabled={Boolean(pending)}
+                          onClick={() => void submit(value)}
+                        >
+                          {value}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {Array.isArray(message.tasks) && message.tasks.length ? (
+                    <div className="agx-msg-tasks">
+                      {message.tasks.map((task) => (
+                        <span key={task.id} className="agx-msg-task">
+                          {task.kind === 'video' ? '视频' : '图片'}
+                          {task.ratio ? ' · ' + task.ratio : ''}
+                          {task.size ? ' · ' + task.size : ''}
+                          {task.duration ? ' · ' + task.duration + 's' : ''}
+                          <em>{task.modelLabel || task.model || '生成中'}</em>
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                   <div className="agx-msg-meta">
                     <span>
-                      {message.role === 'user' ? '你' : selectedAgent?.name ?? '对话预设'} · {formatClock(new Date(message.at).toISOString())}
+                      {message.role === 'user' ? '你' : selectedAgent?.name ?? '对话预设'} · {formatIsoClock(new Date(message.at).toISOString())}
                       {message.model ? ' · ' + modelLabel(message.model) : ''}
                       {message.latencyMs ? ' · ' + (message.latencyMs / 1000).toFixed(1) + 's' : ''}
                     </span>

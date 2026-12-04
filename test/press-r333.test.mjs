@@ -27,7 +27,7 @@ const ROOT = process.cwd()
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n')
 const CSS = {
   shell: read('src/styles/shell.css'),
-  overview: read('src/styles/overview.css'),
+  // r390：overview.css 随工作台旧页一起删除
   works: read('src/styles/works.css'),
   radar: read('src/styles/radar.css'),
   motion: read('src/styles/motion.css'),
@@ -80,9 +80,9 @@ const REDUCED = /prefers-reduced-motion/
 // 这一批要盯的家族：file 决定读哪个文件，kind 决定按下该长什么样。
 const SPECS = [
   { file: 'shell', family: '.vq-filter-chip', kind: 'move' },
-  { file: 'overview', family: '.vq-template-row', kind: 'fill', border: true },
+  // r390：overview.css 已删除（模板库待办行改在别处），这条家族断言删除
   // 这一族的选择器自带 :not(.vq-card-open)（保护整卡可点的那三颗），基样式仍在 .ov-cap-action 上
-  { file: 'overview', family: '.ov-cap-action:not(.vq-card-open)', base: '.ov-cap-action', kind: 'fill' },
+  // r390：overview.css 已删除，这条家族断言删除（保留行尾原注释） },
   { file: 'works', family: '.works-chip', kind: 'move' },
   { file: 'works', family: '.works-gap-retry', kind: 'move' },
   { file: 'works', family: '.works-thumb', kind: 'dim' },
@@ -169,8 +169,6 @@ test('按下反馈不是恒真断言：把源码改坏必须变红', () => {
     ['works 动作按钮的底改成透明', 'works', '.works-action:not(:disabled):active {\n  background: var(--line-faint);', '.works-action:not(:disabled):active {\n  background: transparent;'],
     ['radar 药丸在按下规则里顺手改底色', 'radar', '.template-adapt:not(:disabled):active {\n  transform: translateY(1px);\n}', '.template-adapt:not(:disabled):active {\n  transform: translateY(1px);\n  background: var(--line-faint);\n}'],
     ['radar 抽屉行不再压底', 'radar', '.drawer-work:not(:disabled):active {\n  background: var(--line-faint);', '.drawer-work:not(:disabled):active {\n  background: var(--surface-raised);'],
-    ['overview 整行偷偷位移', 'overview', '.vq-template-row:not(:disabled):active {\n  background: var(--line-faint);', '.vq-template-row:not(:disabled):active {\n  background: var(--line-faint);\n  transform: translateY(1px);'],
-    ['overview 文字按钮丢了「排除整卡可点」的 :not(.vq-card-open)', 'overview', '.ov-cap-action:not(.vq-card-open):not(:disabled):active {', '.ov-cap-action:not(:disabled):active {'],
     ['works 上膛的删除按下丢掉危险色', 'works', '.works-action.is-danger.is-armed:not(:disabled):active {\n  color: var(--danger);', '.works-action.is-danger.is-armed:not(:disabled):active {\n  color: var(--ink);'],
   ]
   for (const [label, file, from, to] of mutations) {

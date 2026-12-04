@@ -92,7 +92,7 @@ test('交互反馈只有一处定义', () => {
 })
 
 test('页面级布局规则只认 .vq-button，不再兼容两套类名', () => {
-  for (const file of [['styles', 'radar.css'], ['styles', 'review.css'], ['styles', 'runs.css'], ['App.css']]) {
+  for (const file of [['styles', 'radar.css'], ['styles', 'runs.css'], ['App.css']]) {
     const css = read('src', ...file)
     assert.doesNotMatch(css, /:is\(\.button/, file.join('/') + ' 还在兼容旧的 .button')
   }

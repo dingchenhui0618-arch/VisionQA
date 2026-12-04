@@ -33,7 +33,7 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n')
 const CSS = {
   'assets.css': read('src/styles/assets.css'),
-  'review.css': read('src/styles/review.css'),
+  // r390：review.css 随视觉评审页一起删除
 }
 const INSTRUMENT = read('scripts/audit-press.mjs')
 
@@ -115,23 +115,7 @@ const TARGETS = [
     expectBg: 'var(--line)',
     why: '坐在 --line-faint 的浅底槽里，压 --line-faint 会跟槽底同一个颜色',
   },
-  {
-    file: 'review.css',
-    label: '评审页的「N 个模板首帧」折叠开关',
-    base: '.review-picker-toggle',
-    count: 1,
-    kind: 'fill',
-    expectBg: 'var(--line-faint)',
-    why: '悬停是白底（--surface-raised），压一层 --line-faint 就是压下去的样子',
-  },
-  {
-    file: 'review.css',
-    label: '评审页的缩略图（作品的画面 / 模板首帧）',
-    base: '.review-thumb',
-    count: 1,
-    kind: 'dim',
-    why: '大块图片按钮，与作品流 .works-thumb 同一档：按下变淡一档',
-  },
+  // r390：视觉评审页已下线，评审页那两个按下反馈的家族一并删除
 ]
 
 const ALLOWED = {
@@ -279,17 +263,8 @@ test('反证：底色换成与槽底同色的 --line-faint，检查必须变红'
   assert.ok(pressProblems(broken, 'assets.css').some((line) => line.includes('三颗筛选项') && line.includes('底色不是')))
 })
 
-test('反证：评审那颗开关删掉 :active，检查必须变红', () => {
-  const broken = CSS['review.css'].replace('.review-picker-toggle:not(:disabled):active', '.review-picker-toggle:not(:disabled)')
-  assert.notEqual(broken, CSS['review.css'], '反证的替换本身要真的改到源码')
-  assert.ok(pressProblems(broken, 'review.css').some((line) => line.includes('折叠开关') && line.includes('没有 :active')))
-})
+// r390：视觉评审页下线，它那两个按下反馈的反证一并删除
 
-test('反证：缩略图按下不变淡，检查必须变红', () => {
-  const broken = CSS['review.css'].replace('.review-thumb:not(:disabled):active { opacity:0.9; }', '.review-thumb:not(:disabled):active { opacity:1; }')
-  assert.notEqual(broken, CSS['review.css'], '反证的替换本身要真的改到源码')
-  assert.ok(pressProblems(broken, 'review.css').some((line) => line.includes('缩略图') && line.includes('没有变淡')))
-})
 
 test('巡检真的铺到了这几屏，并给运营位第三个位置铺了内容', () => {
   // 只加趟、不改前面任何一趟：这四条是 r340 新增的

@@ -23,7 +23,7 @@ import { pageLabels, type Page } from './domain/types'
 import { prefersReducedMotion } from './domain/motion'
 import './App.css'
 import './styles/shell.css'
-import './styles/overview.css'
+// r390：OverviewPage 已下线（r384 首页重排后不再有入口），overview.css 一并删除
 import { NavItem } from './components/ui'
 import { CommandPalette } from './components/CommandPalette'
 import { useModalFocus } from './components/useModalFocus'

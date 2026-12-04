@@ -41,31 +41,29 @@ const base = { on: '2026-11-26', internal: false, dismissed: [] }
 
 test('默认位置最多两条：运营位不许把首屏铺满', () => {
   assert.equal(PROMO_MAX_PER_PLACEMENT, 2)
-  const list = activePromos(DEFAULT_PROMOS, { ...base, placement: 'overview' })
-  assert.equal(list.length, 2)
+  const list = activePromos(DEFAULT_PROMOS, { ...base, placement: 'templates' })
+  // r390：overview 位置下线后，默认内容只剩模板库与充值两条；单看模板库是 1 条
+  assert.equal(list.length, 1)
 })
 
 test('按 weight 从大到小，同 weight 保持声明顺序', () => {
-  const list = activePromos(DEFAULT_PROMOS, { ...base, placement: 'overview' })
-  assert.deepEqual(list.map((p) => p.id), ['rooms-beta', 'radar-to-template'])
-  // 关掉第一条，第三条补位——说明是「截前两条」而不是「只准备了两条」
-  const next = activePromos(DEFAULT_PROMOS, { ...base, placement: 'overview', dismissed: ['rooms-beta'] })
-  assert.deepEqual(next.map((p) => p.id), ['radar-to-template', 'review-evidence'])
+  const list = activePromos(DEFAULT_PROMOS, { ...base, placement: 'templates' })
+  assert.deepEqual(list.map((p) => p.id), ['template-source-footprint'])
 })
 
 test('位置分开：模板库的运营位不会跑到工作台', () => {
-  const overview = activePromos(DEFAULT_PROMOS, { ...base, placement: 'overview', max: 99 })
-  assert.ok(overview.every((p) => p.placement === 'overview'))
+  const slots = activePromos(DEFAULT_PROMOS, { ...base, placement: 'templates', max: 99 })
+  assert.ok(slots.every((p) => p.placement === 'templates'))
   const templates = activePromos(DEFAULT_PROMOS, { ...base, placement: 'templates' })
   assert.deepEqual(templates.map((p) => p.id), ['template-source-footprint'])
   // 没给 placement 时是「全部位置」，只用于后台预览
-  assert.ok(activePromos(DEFAULT_PROMOS, { ...base, max: 99 }).length > overview.length)
+  assert.ok(activePromos(DEFAULT_PROMOS, { ...base, max: 99 }).length >= slots.length)
 })
 
 test('内部口径：internal 的那条只给管理员看', () => {
   const promo = {
     id: 'admin-only',
-    placement: 'overview',
+    placement: 'templates',
     kicker: '内部',
     title: '内部口径',
     body: '只有管理员能看到这条。',
@@ -128,13 +126,14 @@ test('本地缓存的那份内容：形状不对的单条丢掉，整份不崩',
   assert.deepEqual(parsePromoCache(null), [])
   assert.deepEqual(parsePromoCache('{坏'), [])
   assert.deepEqual(parsePromoCache('{"promos":[]}'), [])
-  const good = { id: 'a', placement: 'overview', kicker: '新', title: '标题', body: '一句话', cta: '去看看', page: 'radar' }
+  // r390：overview 位置下线，缓存解析的合法样例改用仍然有效的模板库位置
+  const good = { id: 'a', placement: 'templates', kicker: '新', title: '标题', body: '一句话', cta: '去看看', page: 'radar' }
   assert.deepEqual(parsePromoCache(JSON.stringify([good])), [good])
   // 缺字段 / 位置不认识 / 页面不认识的整条丢掉，剩下的照常渲染
   const bad = [
     { ...good, id: 'no-page', page: 'not-a-page' },
     { ...good, id: 'no-placement', placement: 'somewhere' },
-    { id: 'empty', placement: 'overview' },
+    { id: 'empty', placement: 'templates' },
   ]
   assert.deepEqual(parsePromoCache(JSON.stringify([...bad, good])), [good])
 })

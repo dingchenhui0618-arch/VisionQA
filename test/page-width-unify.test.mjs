@@ -50,9 +50,8 @@ function pageRule(source, selector) {
 
 const PAGES = [
   ['src/App.css', '.page'],
-  ['src/styles/overview.css', '.vq-page'],
+  // r390：overview.css（.vq-page）与 review.css（.review-page）随两个下线页面一起删除
   ['src/styles/runs.css', '.runs-page'],
-  ['src/styles/review.css', '.review-page'],
   ['src/styles/nav.css', '.vq-skeleton'],
 ]
 

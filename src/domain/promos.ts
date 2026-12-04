@@ -7,7 +7,7 @@ import type { Page } from './types'
 
 /** 运营位挂在哪一屏。加位置要同时在页面里放一个 <PromoSlot placement="…">。
  *  这份名单必须与 server/promos.mjs 的 PROMO_PLACEMENTS 一致（test/promos.test.mjs 会对着比）。 */
-export const PROMO_PLACEMENTS = ['overview', 'templates', 'recharge'] as const
+export const PROMO_PLACEMENTS = ['templates', 'recharge'] as const
 
 export type PromoPlacement = (typeof PROMO_PLACEMENTS)[number]
 

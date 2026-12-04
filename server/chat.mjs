@@ -46,6 +46,8 @@ import {
 import { defaultModelFor } from './media-models.mjs'
 import { enhanceMediaPrompt } from './media-prompt.mjs'
 import { startChatMedia } from './chat-media.mjs'
+// P0-4（路线 A）：对话里的出图 / 出视频工具。工具只描述能力，参数缺了让模型先问用户。
+import { CHAT_TOOLS, executeChatTool, shouldOfferTools } from './chat-tools.mjs'
 
 const MAX_INPUT = 8000
 const CONTEXT_MESSAGES = 30
@@ -669,8 +671,65 @@ async function finishMediaChat(user, ctx) {
 }
 
 /** 落回答 + 返回给前端；正文为空算这次没成，交给 failChat 退款。 */
+/** 会话里最近用过的图片素材（跨轮参考图）：按消息里的 files 收集，取最近 8 个 */
+function conversationAssets(conv) {
+  const assets = []
+  for (const message of conv?.messages || []) {
+    for (const file of message.files || []) {
+      const id = String((file && file.id) || '').trim()
+      if (!id) continue
+      const kind = String((file && (file.kind || file.type)) || 'image')
+      if (!/image|video/.test(kind)) continue
+      assets.push({ id, kind: kind.includes('video') ? 'video' : 'image', name: String(file.name || '') })
+    }
+  }
+  return assets.slice(-8)
+}
+
+/**
+ * 对话即生成（P0-4 / 路线 A）：把生成工具交给模型，最多两轮往返。
+ * 每轮最多 2 个工具调用；图片累计 ≤4 张、视频 ≤1 条由 executeChatTool 自己夹住。
+ */
+async function callChatWithTools(user, ctx, hooks = {}) {
+  const available = conversationAssets(ctx.conv)
+  const tasks = []
+  const base = {
+    temperature: 0.6,
+    maxTokens: MAX_OUTPUT_TOKENS,
+    meter: { kind: 'text', ref: ctx.conv.id },
+    signal: hooks.signal,
+  }
+  let messages = ctx.messages.slice()
+  const tools = [...((ctx.extra && ctx.extra.tools) || []), ...CHAT_TOOLS]
+  let result = await callTextModel(messages, { ...base, extra: { ...ctx.extra, tools, tool_choice: 'auto' } })
+  for (let round = 0; round < 2 && Array.isArray(result.toolCalls) && result.toolCalls.length; round += 1) {
+    const calls = result.toolCalls.slice(0, 2)
+    messages = messages.concat([{ role: 'assistant', content: result.text || '', tool_calls: calls }])
+    for (const call of calls) {
+      let content
+      try {
+        const args = JSON.parse((call.function && call.function.arguments) || '{}')
+        const executed = await executeChatTool({ user, name: call.function && call.function.name, args, available })
+        tasks.push(...executed.tasks)
+        content = JSON.stringify({ ok: true, summary: executed.summary })
+      } catch (error) {
+        // 参数不全会走到这里（缺比例 / 缺 prompt / 参考图认不出来）：把话原样回给模型，让它去问用户
+        content = JSON.stringify({ ok: false, error: String((error && error.message) || error) })
+      }
+      messages.push({ role: 'tool', tool_call_id: call.id, content })
+    }
+    result = await callTextModel(messages, { ...base, extra: { ...ctx.extra, tools, tool_choice: 'none' } })
+  }
+  const fallback = tasks.length
+    ? '已经按你的参数开始生成，结果在下面（也可以去「最近生成」里看）。'
+    : ''
+  const text = String(result.text || '').trim() || fallback
+  return { result: { ...result, text }, tasks }
+}
+
 function finishChat(user, ctx, result) {
-  const reply = String(result?.text ?? result?.message?.content ?? '').trim()
+  const tasks = Array.isArray(result?.tasks) ? result.tasks : []
+  const reply = String(result?.text ?? result?.message?.content ?? '').trim() || (tasks.length ? '已开始生成，结果在下面。' : '')
   if (!reply) throw fail(502, 'CHAT_EMPTY_REPLY', '模型没有返回内容，这次不计费')
   const truncated = result?.finishReason === 'length'
   ctx.conv.messages.push({
@@ -689,6 +748,8 @@ function finishChat(user, ctx, result) {
       ...(ctx.search ? { search: { ok: ctx.search.ok, provider: ctx.search.provider, results: ctx.search.results.length } } : {}),
       thinking: ctx.options.thinking,
       finishReason: result?.finishReason || '',
+      // P0-4：这一轮用工具开了哪些生成任务（界面在气泡里画卡片用）
+      ...(tasks.length ? { tasks: tasks.map((task) => ({ id: task.id, kind: task.kind, ratio: task.ratio, size: task.size, duration: task.duration, model: task.model, modelLabel: task.modelLabel })) } : {}),
       usage: result?.usage || null,
       streamed: Boolean(result?.streamed),
       truncated,
@@ -705,8 +766,10 @@ function finishChat(user, ctx, result) {
     cost: ctx.paid.cost,
     balance: ctx.paid.balance,
     truncated,
+    tasks,
   }
 }
+
 
 /** 退款 + 包口径：停止与失败都走这里，钱只退一次。 */
 function failChat(user, ctx, error) {
@@ -738,6 +801,12 @@ export async function sendChatMessage(user, input = {}) {
   // r343：只改参数这一轮要么重出一版（生成管线扣费），要么只记设置——都不走文本模型
   if (ctx.param) return finishParamChangeChat(user, ctx)
   try {
+    // P0-4（路线 A）：这句话像是在要生成，就把工具交给模型；它自己决定出不出、先问还是直接做。
+    const lastUser = String((ctx.conv.messages.filter((m) => m.role === 'user').pop() || {}).content || '')
+    if (shouldOfferTools(lastUser)) {
+      const { result, tasks } = await callChatWithTools(user, ctx, {})
+      return finishChat(user, ctx, { ...result, tasks })
+    }
     const result = await callTextModel(ctx.messages, {
       temperature: 0.6,
       maxTokens: MAX_OUTPUT_TOKENS,
@@ -764,6 +833,14 @@ export async function streamChatMessage(user, input = {}, hooks = {}) {
   // 只改参数这一轮同理：没有逐字输出，一次性把结果（重出的卡片或「已记下」）交回去
   if (ctx.param) return finishParamChangeChat(user, ctx)
   try {
+    // P0-4：生成意图这一轮先做工具往返，再一次性把结论推给界面（工具调用不适合逐字流）
+    const lastUser = String((ctx.conv.messages.filter((m) => m.role === 'user').pop() || {}).content || '')
+    if (shouldOfferTools(lastUser)) {
+      const { result, tasks } = await callChatWithTools(user, ctx, hooks)
+      const whole = String(result?.text || '').trim()
+      if (whole) hooks.onDelta?.(whole)
+      return { ...finishChat(user, ctx, { ...result, tasks }), fellBack: false }
+    }
     // 带图片的这一轮走一次性：多模态 + 流式在不同上游并不都成立，一条 400 就会让整次对话失败并退款。
     // 一次性拿到整段再一次性推给界面（前端本来就有「没有增量就一次性显示」的分支），行为可预期。
     if (ctx.visionTurn) {

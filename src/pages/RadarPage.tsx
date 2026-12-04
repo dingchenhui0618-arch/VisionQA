@@ -20,7 +20,8 @@ import {
   Star,
   Scissors,
 } from 'lucide-react'
-import { clearSearchHistory, coverSrc, formatCount, formatDuration, getHealth, getTakenOrigins, listSearchHistory, lookupLibrary, saveTemplate, searchMedia, toggleSearchFavorite } from '../api/radar'
+import { clearSearchHistory, coverSrc, getHealth, getTakenOrigins, listSearchHistory, lookupLibrary, saveTemplate, searchMedia, toggleSearchFavorite } from '../api/radar'
+import { formatCount, formatMediaClock } from '../lib/format'
 import type { LibraryMark, MediaItem, SearchHistoryEntry, TakenOrigins } from '../domain/radar'
 import { manualMediaItem } from '../domain/video-link'
 import { ago, stampTime } from '../domain/share'
@@ -780,7 +781,7 @@ export function RadarPage({ onToast, onOpenTemplates, onOpenTemplate, onOpenProj
                     )}
                   />
                   <span className="radar-badge">{item.platformLabel}</span>
-                  <span className="radar-duration"><Film size={11} />{formatDuration(item.durationSec)}</span>
+                  <span className="radar-duration"><Film size={11} />{formatMediaClock(item.durationSec)}</span>
                   {/* 手机上封面只有 88px 宽，「库里已有 · 2 条作品」放不下：条数收进 .radar-owned-count，
                       窄屏只留「库里已有」（r230） */}
                   {mark ? (

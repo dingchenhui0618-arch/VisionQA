@@ -411,7 +411,7 @@ const HOVER_SECTIONS = [
   { file: 'legacy-fix.css', expect: ['legacy-fix.css :: .template-card:hover :: box-shadow'] },
 ]
 const HOVER_MERGES = [
-  { file: 'overview.css', from: ', border-radius var(--dur-1) var(--ease-out),\n    text-underline-offset var(--dur-1) var(--ease-out)', to: ', border-radius var(--dur-1) var(--ease-out)', expect: 'overview.css :: .ov-cap-action:hover :: text-underline-offset' },
+  // r390：overview.css 随工作台旧页删除，这条合并反证一并删除
   { file: 'radar.css', from: 'opacity .18s var(--ease-out), color var(--dur-1) var(--ease-out)', to: 'opacity .18s var(--ease-out)', expect: 'radar.css :: .radar-taken-main:hover > svg :: color' },
   { file: 'shell.css', from: ', color var(--dur-1) var(--ease-out),\n    text-underline-offset var(--dur-1) var(--ease-out);', to: ', color var(--dur-1) var(--ease-out);', expect: 'shell.css :: .vq-link:hover :: text-underline-offset' },
   // BEM 家族那两条：修饰类自己不在追加段里，缺的属性并进基类那一条
@@ -502,13 +502,7 @@ const FIXES = [
     to: '',
     expect: ['motion.css :: .vq-card-open.vq-card-open:active::after :: background'],
   },
-  {
-    name: 'review.css · 候选卡片的 1px 位移',
-    file: 'review.css',
-    from: ', transform .15s ease;',
-    to: ';',
-    expect: ['review.css :: .review-candidate:active :: transform'],
-  },
+  // r390：review.css 随视觉评审页删除，这条反证一并删除
   {
     name: 'shell.css · 行内链接按下压底',
     file: 'shell.css',
@@ -516,13 +510,7 @@ const FIXES = [
     to: '',
     expect: ['shell.css :: .vq-link:not(:disabled):active :: background', 'shell.css :: .vq-link:not(:disabled):active :: color'],
   },
-  {
-    name: 'overview.css · 能力卡按钮多出来的圆角',
-    file: 'overview.css',
-    from: ', border-radius var(--dur-1) var(--ease-out)',
-    to: '',
-    expect: ['overview.css :: .ov-cap-action:not(.vq-card-open):not(:disabled):active :: border-radius'],
-  },
+  // r390：overview.css 已删除，这条反证一并删除
   {
     name: 'agents.css · 四颗只有目标值、没有过渡的按钮',
     file: 'agents.css',

@@ -91,7 +91,7 @@ test('r339 · 减弱动态效果：scrollToSoft 在两种系统设置下分别�
 test('r339 · 减弱动态效果：原来四处写死 smooth 的调用点都改成了 scrollToSoft', () => {
   const sites = [
     ['src/pages/ProjectPage.tsx', 'archiveOpen'],
-    ['src/pages/ReviewPage.tsx', 'togglePin'],
+    // r390：视觉评审页已下线（合规评审没有滚动需求），这一处调用点随页面一起删掉
     ['src/pages/AgentsPage.tsx', 'selectFromCard'],
     ['src/pages/admin/PromosCard.tsx', 'pendingFocus'],
   ]

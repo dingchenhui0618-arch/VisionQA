@@ -269,3 +269,54 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 合规判定历史（arch/P0-3）：一行一条，不抢判定面板的位置 */
+.vq-compliance-history {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.vq-compliance-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.vq-compliance-section-head h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.vq-compliance-history ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vq-compliance-history-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.vq-compliance-history-platform {
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.vq-compliance-history-decision {
+  margin-left: auto;
+  font-size: var(--text-2xs);
+  color: var(--faint);
+}
