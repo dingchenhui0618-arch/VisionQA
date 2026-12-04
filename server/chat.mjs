@@ -162,13 +162,12 @@ async function beginChat(user, input = {}) {
   if (input.conversationId && !conv) throw fail(404, 'CHAT_NOT_FOUND', '这条对话已经不在了')
   if (!conv) conv = createConversation(user.id, { title: titleFrom(content) })
 
-  // r288：开头就是「/生图」「生成一段视频」这类指令时，不走对话模型，直接接到现成的生成管线。
-  // 认不出来就照常当对话回答——问「怎么生成图」不会被当成要花积分。
-  // r342：下拉里选的比例 / 画质 / 时长 / 分辨率一起交给解析器，选了就以选的为准
-  const media = parseMediaIntent(content, input.media)
+  // P0-4（r394）：自然语言生成一律交给模型（工具见 server/chat-tools.mjs）；
+  // 只有**斜杠指令**（/生图、/生视频）与界面明确传来的参数（input.media）才走旧的直通管线——
+  // 那是用户写明的「别问，直接做」，保留它不影响单框：其余说法都由模型决定。
+  const slashCommand = /^\s*\/\S/.test(content) || Boolean(input.media)
+  const media = slashCommand ? parseMediaIntent(content, input.media) : null
   if (media) {
-    // r343：会话当前设置是「长期记忆」，这次说 / 选的覆盖它；这次明确说 / 选的再写回去。
-    // 两件事分开做：没说的键只借会话设置（不写回），说过的键才落到会话上（没参数就一个都不加）。
     const merged = applyMediaDefaults(media.kind, media, conv.mediaDefaults)
     conv.mediaDefaults = mergeMediaDefaults(conv.mediaDefaults, merged.explicitValues)
     return beginMediaChat(user, conv, content, merged.plan, input)

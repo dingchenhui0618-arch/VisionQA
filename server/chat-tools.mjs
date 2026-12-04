@@ -13,7 +13,7 @@ export const MAX_IMAGES_PER_TURN = 4
  * 这一轮要不要把生成工具交给模型（route A 的轻量门）。
  * 只按「用户这句话可能在说生成」来开，避免每轮普通聊天都带一套工具、多花 token、也避免模型多聊两句就顺手出图。
  */
-const GENERATION_HINTS = ['生成', '画一', '画个', '出图', '图片', '海报', '壁纸', '封面', '视频', '比例', '尺寸', '参考图', '再生成', '重出']
+const GENERATION_HINTS = ['生成', '生图', '出图', '画一', '画个', '画张', '图片', '海报', '壁纸', '封面', '视频', '比例', '尺寸', '参考图', '再生成', '重出']
 export const MAX_VIDEOS_PER_TURN = 1
 
 export function shouldOfferTools(text) {

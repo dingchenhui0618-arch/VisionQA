@@ -1013,7 +1013,8 @@ test('对话框里说「帮我出个视频，…」：口语也直接开任务�
   const before = credits.balanceOf(user.id)
   videoPolls = 0
 
-  const result = await sendChatMessage(user, { content: '帮我出个视频，咖啡店门口的雨夜' })
+  // P0-4（r394）：自然语言生成改由模型走工具；这条测试验证的是「直通管线」本身，改用斜杠指令
+  const result = await sendChatMessage(user, { content: '/生视频 咖啡店门口的雨夜' })
   assert.equal(result.cost, 0)
   assert.equal(result.media.kind, 'video')
   assert.equal(result.media.duration, 4)
@@ -1060,7 +1061,7 @@ test('只写「帮我出个视频」且本机没有文本通道：不扣积分�
   const beforeVideoBody = lastVideoBody
 
   await assert.rejects(
-    () => sendChatMessage(user, { content: '帮我出个视频' }),
+    () => sendChatMessage(user, { content: '/生视频' }),
     (error) => {
       assert.equal(error.status, 400)
       assert.match(error.message, /补一句画面|后面写清要拍什么/)
@@ -1081,7 +1082,8 @@ test('生产原句 3：4：比例真的生效（1152x1536），而且不再留�
   const user = newUser('chatratio34')
   lastImageBody = null
 
-  const result = await sendChatMessage(user, { content: '生成一张欧美女星带首饰的图 3：4的比例' })
+  // P0-4：自然语言出图已交给模型工具；这条锁的是「全角冒号 3：4 真的生效」这条管线能力，用斜杠直通
+  const result = await sendChatMessage(user, { content: '/生图 欧美女星带首饰的图 3：4的比例' })
   assert.equal(result.media.kind, 'image')
   assert.equal(result.media.ratio, '3:4')
   assert.equal(result.media.size, '1152x1536')
