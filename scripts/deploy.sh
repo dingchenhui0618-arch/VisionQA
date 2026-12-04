@@ -29,6 +29,11 @@ if [ ! -d "$STAGE/dist" ] || [ ! -d "$STAGE/server" ]; then
   exit 1
 fi
 
+# 静态入口守卫（2026-12-05 踩过：构建失败把 dist 清空，发布包缺 index.html，线上直接 403）
+if [ ! -f "$STAGE/dist/index.html" ]; then
+  echo "发布包缺少 dist/index.html（构建可能在打包前失败），先重新构建再发布" >&2
+  exit 1
+fi
 cd "$APP_DIR"
 bash "$STAGE/scripts/release.sh" "$LABEL"
 

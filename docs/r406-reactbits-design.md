@@ -283,3 +283,37 @@ const rows = Array.isArray(projectList) ? projectList : ((projectList)?.items ||
 实测：chip `rgba(91,91,214,0.1)` / `rgb(91,91,214)`，按钮 `linear-gradient(135deg, rgb(91,91,214), rgb(18,159,168))`。
 
 ![合规评审（线上 v0.9.397）](docs/r441-compliance-accent.png)
+
+## r442–r444（2026-12-05）：后台总览统一 + 两次踩坑（都很值得记）
+
+### 设计改动
+
+| 元素 | 改动 |
+| --- | --- |
+| 后台统计卡 | 左上 2px 品牌短线 + `--shadow-card`（与工作台一致），数字等宽 |
+| 后台区块 | hover 加阴影 |
+
+实测：`.admin-stat` boxShadow 已生效，4 张统计卡统一。
+
+![后台总览（线上 v0.9.399）](docs/r444-admin-stats.png)
+
+### 踩坑一：样式写进了「从未被引用」的 CSS
+
+第一版我把规则追加到 `src/styles/admin.css`，线上却完全没生效。排查发现**后台页面只 import 了 `styles/console.css`**，`admin.css` 在整个仓库没有任何 import（死文件）。改写到 `console.css` 才生效。
+
+### 踩坑二（更严重）：发布包缺 `dist/index.html`，线上 403
+
+- 本地 `vite build` 在宿主内存紧张时反复失败（`memory allocation failed` / rolldown panic），**失败会把 `dist/` 清空**；
+- 我接着打了包、发了版，脚本健康检查只探 `/api/health`（后端 OK），于是**前端整站 403**；
+- 恢复：`RAYON_NUM_THREADS=2 ROLLDOWN_NUM_THREADS=2` 限制线程后重新构建成功 → 核对 `dist/index.html` 与入口 hash → 重新发布 → `site=200`。
+
+**已加两道防线**：
+1. `scripts/deploy.sh` 新增静态入口守卫：发布包里没有 `dist/index.html` 直接拒绝发布；
+2. 发版后必须用 `curl -o /dev/null -w '%{http_code}'` 验静态首页（不只看 `/api/health`）。
+
+构建命令（本机内存紧张时）：
+
+```powershell
+$env:RAYON_NUM_THREADS='2'; $env:ROLLDOWN_NUM_THREADS='2'
+node node_modules\\vite\\bin\\vite.js build
+```
