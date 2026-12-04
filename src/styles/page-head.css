@@ -105,3 +105,22 @@
     width: 100%;
   }
 }
+
+/* r416：所有页面标题区统一的品牌细节——kicker 前一小段渐变短线，标题保持墨色。
+   全局只这么一处彩色装饰，避免每页各加一种颜色。 */
+.vq-head-kicker {
+  position: relative;
+}
+
+.vq-head-kicker::before {
+  content: '';
+  width: 18px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
+/* 深色 hero 里的 kicker 已经自带渐变短线，不重复画 */
+.vq-home-hero .vq-head-kicker::before {
+  display: none;
+}
