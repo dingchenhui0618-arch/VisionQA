@@ -50,3 +50,12 @@
 ## 五、需要你确认的一点
 
 域名迁移会短暂影响画布访问（证书签发 + nginx reload，约 1–2 分钟）。要不要**今晚就切**（先 SSO，再域名），还是**先只做 SSO、域名等你有空再切**？
+
+## 执行进展（2026-12-04 16:45）
+
+- ✅ 两端共享密钥已配（`/opt/bdcanvas/.env` 的 `VISIONQA_TRUST_SECRET` 等 4 项；`visionqa.service.d/canvas-trust.conf` 的 `VQ_CANVAS_SHARED_SECRET`），两服务已重启；
+- ✅ 画布 nginx Basic Auth 已删除（备份 `canvas.wavisionai.cn.conf.bak-r403`）；
+- ✅ 实测：`#/board/vq-mx16c8pl` 在 iframe 里直接进入画布编辑界面，无登录框（截图 `docs/r403-canvas-board.png`）；
+- ⏳ `canvas.visionqa.cn` 解析仍未生效：223.5.5.5 与 Cloudflare 均返回 NXDOMAIN（`visionqa.cn` 本身解析正常），需要确认记录是否加在 `visionqa.cn` 这个域里（主机记录 `canvas`、类型 A、值 `139.196.123.28`）；
+- ⏳ 企业后台映射：`/enterprise/api/visionqa/users` 目前返回 **0 个用户**（画布侧还没有把票据身份落成企业用户），下一轮排查票据落库与用户映射；
+- ⏳ 画布来源的坏画布名（`Load failed: vq-mx16c8pl`）待重命名清理。
