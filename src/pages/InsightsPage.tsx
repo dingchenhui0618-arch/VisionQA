@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ArrowUpRight, Download, KeyRound, Link2, Plus, RefreshCw, Table2, Trash2, X } from 'lucide-react'
 import PageHead from '../components/PageHead'
+import { SpotlightCard } from '../components/SpotlightCard'
 import { useModalFocus } from '../components/useModalFocus'
 import {
   authorizeInsightAccount,
@@ -74,7 +75,7 @@ function AccountCard({
   onSetFollowers: (account: InsightAccount) => void
 }) {
   return (
-    <div className="vq-insight-account">
+    <SpotlightCard className="vq-insight-account" intensity={0.14}>
       <div className="vq-insight-account-head">
         <span className="vq-insight-platform">{account.platformLabel}</span>
         <span className={'vq-insight-status' + (account.hasAuth ? ' is-ok' : '')}>
@@ -121,7 +122,7 @@ function AccountCard({
           取消授权
         </button>
       </div>
-    </div>
+    </SpotlightCard>
   )
 }
 

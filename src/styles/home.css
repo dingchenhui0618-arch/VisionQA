@@ -447,3 +447,32 @@
 .spotlight-card.vq-home-kpi {
   padding: var(--space-3) var(--space-4);
 }
+
+/* r408：KPI 数字回到墨色（渐变大字在白底上对比度不够，读着发灰），
+   高级感改由「左上角一截 2px 品牌渐变条 + 悬停光斑 + hero 光晕」承担。 */
+.spotlight-card.vq-home-kpi strong {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.01em;
+}
+
+.spotlight-card.vq-home-kpi::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 56px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  opacity: 0.9;
+}
+
+/* hero 光晕再明确一点：现在是「有一点点色」，容易看成脏 */
+.vq-home-hero::before {
+  background:
+    radial-gradient(58% 76% at 16% -4%, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0) 68%),
+    radial-gradient(46% 64% at 82% 2%, rgba(var(--accent-2-rgb), 0.12), rgba(var(--accent-2-rgb), 0) 70%);
+}
