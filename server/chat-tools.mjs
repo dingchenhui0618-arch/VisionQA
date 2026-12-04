@@ -96,7 +96,8 @@ export async function executeChatTool({ user, name, args = {}, available = [], d
     const n = Math.min(Math.max(Number(args.n) || 1, 1), MAX_IMAGES_PER_TURN)
     const tasks = []
     for (let index = 0; index < n; index += 1) {
-      const result = await start(user, {
+      // startChatMedia 直接返回 task 本身（publicTask）；也兼容单测里 { task } 的形状
+      const started = await start(user, {
         kind: 'image',
         prompt,
         ratio,
@@ -104,7 +105,7 @@ export async function executeChatTool({ user, name, args = {}, available = [], d
         quality: String(args.quality || ''),
         model: String(args.model || ''),
       }, refs)
-      tasks.push(result.task)
+      tasks.push(started && started.task ? started.task : started)
     }
     const first = tasks[0] || {}
     return {
@@ -115,7 +116,7 @@ export async function executeChatTool({ user, name, args = {}, available = [], d
   }
 
   if (name === 'generate_video') {
-    const result = await start(user, {
+    const started = await start(user, {
       kind: 'video',
       prompt,
       ratio,
@@ -123,7 +124,7 @@ export async function executeChatTool({ user, name, args = {}, available = [], d
       resolution: String(args.resolution || ''),
       model: String(args.model || ''),
     }, refs)
-    const task = result.task || {}
+    const task = (started && started.task) ? started.task : (started || {})
     return { kind: 'video', tasks: [task], summary: '已开始生成 1 条视频：' + (task.modelLabel || 'VisionQA通用视频模型') + ' · ' + (task.ratio || ratio) + ' · ' + (task.duration || '') + ' 秒' }
   }
 
