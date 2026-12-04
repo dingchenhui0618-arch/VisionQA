@@ -69,3 +69,28 @@
 
 ![模板库：卡片阴影 + 汇总卡品牌短线](docs/r418-cards-shadow.png)
 ![数据看板：KPI 卡与账号卡](docs/r417-metrics-kpi.png)
+
+## r420–r421（2026-12-04 深夜）：磨砂顶栏的根因、发送按钮品牌渐变
+
+### 一个藏在构建里的真 bug
+
+顶栏磨砂写了 `backdrop-filter` 却不生效（`getComputedStyle` 一直是 `none`）。排查顺序：
+
+1. `CSS.supports('backdrop-filter', 'blur(10px)')` → **true**（浏览器支持）；
+2. `matchMedia('(prefers-reduced-transparency: reduce)').matches` → **false**（不是系统设置）；
+3. 把线上 CSS 抓下来搜 `saturate(180%)` → 规则在，但只剩下 `-webkit-backdrop-filter`，**标准属性被压缩器去重丢掉了**。
+
+根因：两条同义声明写成「标准在前、`-webkit-` 在后」，压缩器按同名去重保留最后一条。改法：**`-webkit-` 在前、标准在后**（并在源码里写明顺序不能反）。
+
+修复后线上实测：`backdrop-filter = saturate(1.8) blur(16px)`。
+
+### 视觉侧
+
+- 发送按钮改品牌渐变（`135deg, --accent → --accent-2`），hover 提亮 + 光晕；禁用态保持灰；
+- 输入卡聚焦时用品牌色描边 + 3px 淡光圈，不再靠纯黑加粗。
+
+![发送按钮品牌渐变（输入框有内容时）](docs/r421-send-gradient.png)
+
+### 未完成
+
+登录页极光这轮没有截到：`chrome --incognito` 启动后没有出现可截图的窗口（用户当前 Chrome 已有多窗口），下轮改用独立 `--user-data-dir` 临时配置再试，不动用户现有会话。
